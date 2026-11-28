@@ -9,12 +9,14 @@ import {
   updateWidgetFavoriteSchema,
   widgetQuickTransactionSchema,
   widgetVoiceTransactionSchema,
+  widgetVoiceCategorySchema,
 } from "../types/widget.types.js";
 
 export const widgetRoutes = Router();
 
 widgetRoutes.post("/quick-transactions", widgetAuthMiddleware, validate(widgetQuickTransactionSchema), widgetController.createQuickTransaction);
 widgetRoutes.get("/voice-categories", widgetAuthMiddleware, widgetController.listVoiceCategories);
+widgetRoutes.post("/voice-categories", widgetAuthMiddleware, validate(widgetVoiceCategorySchema), widgetController.createVoiceCategory);
 widgetRoutes.post("/voice-transactions", widgetAuthMiddleware, validate(widgetVoiceTransactionSchema), widgetController.createVoiceTransaction);
 
 widgetRoutes.use(authMiddleware);
