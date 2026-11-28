@@ -47,6 +47,30 @@ export const widgetService = {
     return (await widgetRepository.listFavorites(userId)).map(toFavoriteResponse);
   },
 
+  async listAssistantCategories(userId: number, type?: "receita" | "despesa") {
+    const categories = await categoryRepository.findAllByUser(userId);
+    return categories
+      .filter((category) => !type || category.tipo === type)
+      .filter((category) => {
+        const normalizedName = category.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+        return normalizedName !== "importacao bancaria";
+      })
+      .map((category) => ({
+        id_categoria: category.id_categoria,
+        nome: category.nome,
+        tipo: category.tipo as "receita" | "despesa",
+      }));
+  },
+
+  async createAssistantTransaction(
+    userId: number,
+    input: import("../types/widget.types.js").WidgetAssistantTransactionInput,
+    idempotencyKey: string
+  ) {
+    await ensureCategory(userId, input.id_categoria, input.tipo);
+    return transactionService.create(userId, input, idempotencyKey);
+  },
+
   async createFavorite(userId: number, input: WidgetFavoriteInput): Promise<WidgetFavoriteResponse> {
     await ensureCategory(userId, input.id_categoria, input.tipo);
     const count = await widgetRepository.countFavorites(userId);
