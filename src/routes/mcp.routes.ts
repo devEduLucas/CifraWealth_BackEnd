@@ -4,6 +4,7 @@ import rateLimit from "express-rate-limit";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { AppError } from "../utils/AppError.js";
 import { mcpOAuthService, mcpServerService } from "../services/mcp.service.js";
+import { env } from "../config/env.js";
 
 export const mcpRoutes = Router();
 
@@ -104,7 +105,12 @@ mcpRoutes.post("/oauth/revoke", oauthLimiter, async (req, res) => {
   }
 });
 
-mcpRoutes.post("/", async (req: Request, res: Response) => {
+mcpRoutes.post("/", rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+}), async (req: Request, res: Response) => {
   try {
     const result = await mcpServerService.handleRequest(req, req.body);
     if (result.status === 202) {
@@ -112,10 +118,10 @@ mcpRoutes.post("/", async (req: Request, res: Response) => {
       return;
     }
     if (result.status === 401) {
-      const metadataUrl = `${req.protocol}://${req.get("host")}/.well-known/oauth-protected-resource/api/mcp`;
+      const metadataUrl = `${env.MCP_SERVER_URL.replace(/\\/+$/, "")}/.well-known/oauth-protected-resource/api/mcp`;
       res.setHeader("WWW-Authenticate", `Bearer resource_metadata="${metadataUrl}"`);
     }
-    const protocolVersion = (result as { protocolVersion?: string }).protocolVersion;
+    const protocolVersion = (result as { protocolVersion?: string }).protocolVersion ?? req.header("MCP-Protocol-Version") ?? undefined;
     if (protocolVersion) {
       res.setHeader("MCP-Protocol-Version", protocolVersion);
     }
