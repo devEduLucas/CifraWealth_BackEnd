@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { widgetFavoriteFingerprint } from "../utils/widgetFavoriteFingerprint.js";
 import { categoryRepository } from "../repositories/category.repository.js";
 import { transactionService } from "./transaction.service.js";
 import { widgetRepository } from "../repositories/widget.repository.js";
@@ -20,22 +20,17 @@ function toFavoriteResponse(favorite: Awaited<ReturnType<typeof widgetRepository
     id_categoria: favorite.id_categoria,
     categoria_nome: favorite.categorias.nome,
     posicao: favorite.posicao,
-    fingerprint: createHash("sha256")
-      .update([
-        favorite.id_widget_favorite,
-        favorite.id_categoria,
-        favorite.titulo,
-        favorite.descricao,
-        Number(favorite.valor).toFixed(2),
-        favorite.tipo,
-      ].join("|"))
-      .digest("hex"),
+    fingerprint: widgetFavoriteFingerprint(favorite),
   };
 }
 
 async function ensureCategory(userId: number, categoryId: number, type: "receita" | "despesa") {
   const category = await categoryRepository.findByIdAndUser(categoryId, userId);
   if (!category) throw new AppError("Categoria não encontrada.", 404);
+  const normalizedCategoryName = category.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+  if (normalizedCategoryName === "importacao bancaria") {
+    throw new AppError("A categoria Importação bancária é exclusiva da importação de extratos.", 400);
+  }
   if (category.tipo !== type) throw new AppError("A categoria precisa ser do mesmo tipo do favorito.", 400);
 }
 
@@ -92,16 +87,7 @@ export const widgetService = {
     const favorite = await widgetRepository.findFavoriteById(userId, input.id_widget_favorite);
     if (!favorite) throw new AppError("Este favorito não existe mais. Atualize o widget no aplicativo.", 404);
 
-    const currentFingerprint = createHash("sha256")
-      .update([
-        favorite.id_widget_favorite,
-        favorite.id_categoria,
-        favorite.titulo,
-        favorite.descricao,
-        Number(favorite.valor).toFixed(2),
-        favorite.tipo,
-      ].join("|"))
-      .digest("hex");
+    const currentFingerprint = widgetFavoriteFingerprint(favorite);
 
     if (currentFingerprint !== input.fingerprint) {
       throw new AppError("Este favorito foi alterado desde o último sincronismo. Abra o aplicativo e atualize o widget.", 409);
