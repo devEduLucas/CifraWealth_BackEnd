@@ -108,3 +108,8 @@ A migração `20261023120000_profile_avatar` amplia `foto_perfil` e adiciona `ca
 `npm test` inclui validação das imagens, proteção dos campos do perfil e finalidade/expiração dos tokens de confirmação. `npm run test:integration` também cobre persistência, isolamento, senha incorreta, mudança concorrente de credenciais, exclusão dos dados associados e confirmação Google com o verificador simulado. Os testes criam somente contas temporárias no MySQL local e não enviam e-mails reais.
 
 Referência da validação Google: [verificação de ID tokens no servidor](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
+
+
+## Voz pelo widget Android
+
+A API oferece endpoints com a sessão restrita do widget para consultar categorias e criar uma movimentação após a confirmação explícita do usuário. O fluxo nativo prefere reconhecimento offline no dispositivo quando disponível; o áudio e a transcrição não são enviados ao backend. Consulte [docs/android-voice-widget.md](docs/android-voice-widget.md).
