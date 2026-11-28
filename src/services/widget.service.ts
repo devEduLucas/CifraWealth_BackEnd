@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { categoryRepository } from "../repositories/category.repository.js";
+import { transactionService } from "./transaction.service.js";
 import { widgetRepository } from "../repositories/widget.repository.js";
 import { AppError } from "../utils/AppError.js";
 import type {
@@ -18,6 +20,16 @@ function toFavoriteResponse(favorite: Awaited<ReturnType<typeof widgetRepository
     id_categoria: favorite.id_categoria,
     categoria_nome: favorite.categorias.nome,
     posicao: favorite.posicao,
+    fingerprint: createHash("sha256")
+      .update([
+        favorite.id_widget_favorite,
+        favorite.id_categoria,
+        favorite.titulo,
+        favorite.descricao,
+        Number(favorite.valor).toFixed(2),
+        favorite.tipo,
+      ].join("|"))
+      .digest("hex"),
   };
 }
 
@@ -70,6 +82,39 @@ export const widgetService = {
       }
       throw error;
     }
+  },
+
+  async createQuickTransaction(
+    userId: number,
+    input: { id_widget_favorite: number; fingerprint: string; data_transacao: string },
+    idempotencyKey: string
+  ) {
+    const favorite = await widgetRepository.findFavoriteById(userId, input.id_widget_favorite);
+    if (!favorite) throw new AppError("Este favorito não existe mais. Atualize o widget no aplicativo.", 404);
+
+    const currentFingerprint = createHash("sha256")
+      .update([
+        favorite.id_widget_favorite,
+        favorite.id_categoria,
+        favorite.titulo,
+        favorite.descricao,
+        Number(favorite.valor).toFixed(2),
+        favorite.tipo,
+      ].join("|"))
+      .digest("hex");
+
+    if (currentFingerprint !== input.fingerprint) {
+      throw new AppError("Este favorito foi alterado desde o último sincronismo. Abra o aplicativo e atualize o widget.", 409);
+    }
+
+    return transactionService.create(userId, {
+      id_categoria: favorite.id_categoria,
+      valor: Number(favorite.valor),
+      tipo: favorite.tipo,
+      descricao: favorite.descricao,
+      data_transacao: input.data_transacao,
+      status: "confirmada",
+    }, idempotencyKey);
   },
 
   async deleteFavorite(userId: number, id: number): Promise<void> {
