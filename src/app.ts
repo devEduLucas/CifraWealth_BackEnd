@@ -46,6 +46,17 @@ app.use("/api/widgets/quick-transactions", rateLimit({
   message: { message: "Muitos lançamentos pelo widget. Aguarde um instante e tente novamente." },
 }));
 
+const voiceWidgetLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Muitas tentativas de lançamento por voz. Aguarde um instante e tente novamente." },
+});
+
+app.use("/api/widgets/voice-categories", voiceWidgetLimiter);
+app.use("/api/widgets/voice-transactions", voiceWidgetLimiter);
+
 app.use("/api/auth/login", authLimiter);
 app.use("/api/users/register", authLimiter);
 app.use("/api/users/verify-email", authLimiter);

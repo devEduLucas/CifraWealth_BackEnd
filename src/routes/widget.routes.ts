@@ -8,11 +8,14 @@ import {
   widgetFavoriteSchema,
   updateWidgetFavoriteSchema,
   widgetQuickTransactionSchema,
+  widgetVoiceTransactionSchema,
 } from "../types/widget.types.js";
 
 export const widgetRoutes = Router();
 
 widgetRoutes.post("/quick-transactions", widgetAuthMiddleware, validate(widgetQuickTransactionSchema), widgetController.createQuickTransaction);
+widgetRoutes.get("/voice-categories", widgetAuthMiddleware, widgetController.listVoiceCategories);
+widgetRoutes.post("/voice-transactions", widgetAuthMiddleware, validate(widgetVoiceTransactionSchema), widgetController.createVoiceTransaction);
 
 widgetRoutes.use(authMiddleware);
 widgetRoutes.post("/sessions", validate(widgetDeviceSchema), widgetController.createSession);

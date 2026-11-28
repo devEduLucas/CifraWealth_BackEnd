@@ -4,6 +4,7 @@ import {
   widgetDeviceSchema,
   widgetFavoriteSchema,
   widgetQuickTransactionSchema,
+  widgetVoiceTransactionSchema,
 } from "../src/types/widget.types.js";
 
 test("widget session requires a UUID device identifier", () => {
@@ -80,4 +81,32 @@ test("background action accepts only saved favorite id, fingerprint and date", (
   assert.equal("id_categoria" in parsed, false);
   assert.equal("valor" in parsed, false);
   assert.equal("descricao" in parsed, false);
+});
+
+test("voice widget transaction accepts a complete validated movement", () => {
+  const result = widgetVoiceTransactionSchema.safeParse({
+    id_categoria: 4,
+    valor: 45.9,
+    tipo: "despesa",
+    descricao: "Supermercado",
+    data_transacao: "2026-11-28",
+  });
+  assert.equal(result.success, true);
+});
+
+test("voice widget transaction rejects invalid or incomplete movement data", () => {
+  const base = {
+    id_categoria: 4,
+    valor: 45.9,
+    tipo: "despesa",
+    descricao: "Supermercado",
+    data_transacao: "2026-11-28",
+  };
+
+  assert.equal(widgetVoiceTransactionSchema.safeParse({ ...base, id_categoria: 0 }).success, false);
+  assert.equal(widgetVoiceTransactionSchema.safeParse({ ...base, valor: 0 }).success, false);
+  assert.equal(widgetVoiceTransactionSchema.safeParse({ ...base, tipo: "transferencia" }).success, false);
+  assert.equal(widgetVoiceTransactionSchema.safeParse({ ...base, descricao: " " }).success, false);
+  assert.equal(widgetVoiceTransactionSchema.safeParse({ ...base, data_transacao: "2026-02-31" }).success, false);
+  assert.equal(widgetVoiceTransactionSchema.safeParse({ ...base, status: "confirmada" }).success, false);
 });
