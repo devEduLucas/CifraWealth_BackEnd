@@ -6,7 +6,8 @@
 - Formatos aceitos: OFX, CSV e PDF com camada de texto selecionável, incluindo extratos de conta corrente do Itaú PF.
 - Arquivos enviados ao backend autenticado; limite de 2 MB e 5.000 movimentações.
 - PDFs limitados a 100 páginas por importação.
-- Cada lançamento é salvo como **pendente**, na categoria "Importação bancária" (receita ou despesa).
+- Cada lançamento é salvo como **confirmado**, na categoria "Importação bancária" (uma categoria para receitas e outra para despesas, ambas com o mesmo nome).
+- As transações importadas entram automaticamente nos totais confirmados do dashboard, nos relatórios, na evolução mensal e nos gráficos por categoria.
 - O aplicativo atualiza a lista de transações após a importação.
 - Duplicatas são identificadas por usuário, data, valor com sinal e descrição normalizada.
 - Não há conexão direta com bancos nem integração Open Finance. O usuário exporta o extrato no app/site do banco.
