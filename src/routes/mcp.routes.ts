@@ -112,7 +112,7 @@ mcpRoutes.post("/", async (req: Request, res: Response) => {
       return;
     }
     if (result.status === 401) {
-      const metadataUrl = `${req.protocol}://${req.get("host")}/.well-known/oauth-protected-resource`;
+      const metadataUrl = `${req.protocol}://${req.get("host")}/.well-known/oauth-protected-resource/api/mcp`;
       res.setHeader("WWW-Authenticate", `Bearer resource_metadata="${metadataUrl}"`);
     }
     const protocolVersion = (result as { protocolVersion?: string }).protocolVersion;
