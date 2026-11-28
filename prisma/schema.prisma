@@ -98,6 +98,55 @@ model widget_favorites {
   @@index([id_categoria], map: "idx_widget_favorite_category")
 }
 
+model mcp_oauth_clients {
+  client_id          String                         @id @db.VarChar(64)
+  client_secret_hash String                         @db.Char(64)
+  client_name        String                         @db.VarChar(120)
+  redirect_uris      Json
+  created_at         DateTime                       @default(now()) @db.Timestamp(0)
+  authorization_flows mcp_oauth_authorization_flows[]
+  sessions           mcp_oauth_sessions[]
+}
+
+model mcp_oauth_authorization_flows {
+  id                  String            @id @db.Char(36)
+  client_id           String            @db.VarChar(64)
+  redirect_uri        String            @db.VarChar(2048)
+  code_challenge      String            @db.VarChar(128)
+  state               String            @db.VarChar(512)
+  scope               String            @db.VarChar(255)
+  stage               String            @default("pending") @db.VarChar(16)
+  id_usuario          Int?
+  code_hash           String?           @unique(map: "uq_mcp_oauth_flow_code_hash") @db.Char(64)
+  expires_at          DateTime          @db.DateTime(0)
+  used_at             DateTime?         @db.DateTime(0)
+  created_at          DateTime          @default(now()) @db.Timestamp(0)
+  client              mcp_oauth_clients @relation(fields: [client_id], references: [client_id], onDelete: Cascade, map: "fk_mcp_oauth_flow_client")
+  usuario             usuarios?         @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, map: "fk_mcp_oauth_flow_user")
+
+  @@index([expires_at], map: "idx_mcp_oauth_flow_expires")
+  @@index([client_id, stage], map: "idx_mcp_oauth_flow_client_stage")
+}
+
+model mcp_oauth_sessions {
+  id                  String            @id @db.Char(36)
+  id_usuario          Int
+  client_id           String            @db.VarChar(64)
+  access_token_hash   String            @unique(map: "uq_mcp_oauth_access_hash") @db.Char(64)
+  refresh_token_hash  String            @unique(map: "uq_mcp_oauth_refresh_hash") @db.Char(64)
+  scope               String            @db.VarChar(255)
+  access_expires_at   DateTime          @db.DateTime(0)
+  refresh_expires_at  DateTime          @db.DateTime(0)
+  revoked_at          DateTime?         @db.DateTime(0)
+  created_at          DateTime          @default(now()) @db.Timestamp(0)
+  last_used_at        DateTime?         @db.DateTime(0)
+  usuario             usuarios          @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, map: "fk_mcp_oauth_session_user")
+  client              mcp_oauth_clients @relation(fields: [client_id], references: [client_id], onDelete: Cascade, map: "fk_mcp_oauth_session_client")
+
+  @@index([id_usuario, client_id], map: "idx_mcp_oauth_session_user_client")
+  @@index([refresh_expires_at], map: "idx_mcp_oauth_session_refresh_expiry")
+}
+
 model usuarios {
   id_usuario        Int                 @id @default(autoincrement())
   nome              String              @db.VarChar(50)
@@ -116,6 +165,8 @@ model usuarios {
   transacoes        transacoes[]
   widget_sessions   widget_sessions[]
   widget_favorites  widget_favorites[]
+  mcp_oauth_authorization_flows mcp_oauth_authorization_flows[]
+  mcp_oauth_sessions mcp_oauth_sessions[]
 }
 
 enum categorias_tipo {
