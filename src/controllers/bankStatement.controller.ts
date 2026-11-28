@@ -61,7 +61,7 @@ export const bankStatementController = {
               tipo: item.suggestedType,
               descricao: item.description,
               data_transacao: new Date(`${item.date}T00:00:00.000Z`),
-              status: "pendente",
+              status: "confirmada",
               import_fingerprint: item.fingerprint,
             },
           });
@@ -76,11 +76,11 @@ export const bankStatementController = {
       }
 
       res.status(200).json({
-        message: "Extrato processado. As movimentações importadas ficaram pendentes de revisão.",
+        message: "Extrato processado. As movimentações foram registradas como confirmadas e já entram no dashboard e nos relatórios.",
         total: parsed.length,
         imported,
         duplicates,
-        pendingReview: imported,
+        pendingReview: 0,
       });
     } catch (error) {
       next(error);
