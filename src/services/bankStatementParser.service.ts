@@ -155,7 +155,7 @@ export function parseBankStatement(fileName: string, text: string): ParsedStatem
   return validateTransactionCount(transactions);
 }
 
-const PDF_MONEY_PATTERN = /(?:R\$\s*)?([+-]?\s*(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})\s*(?:\(?([DC])\)?)?/gi;
+const PDF_MONEY_PATTERN = /(?:R\$\s*)?([+-]?\s*(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?:\s+([DC])(?=\s|$))?/gi;
 const EXPENSE_HINTS = /\b(?:debito|debitado|pagamento|pagto|compra|pix enviado|transferencia enviada|ted enviada|doc enviada|saque|tarifa|boleto|fatura|parcela|recarga|retirada)\b/;
 const INCOME_HINTS = /\b(?:credito|creditado|pix recebido|transferencia recebida|ted recebida|doc recebida|salario|deposito|rendimento|estorno|resgate)\b/;
 
@@ -165,7 +165,8 @@ function parsePdfTransactionRecord(record: string): ParsedStatementTransaction |
 
   const dateValue = dateMatch[1] ?? "";
   const body = record.slice(dateMatch[0].length);
-  const amountMatches = [...body.matchAll(PDF_MONEY_PATTERN)];
+  const amountPattern = new RegExp(PDF_MONEY_PATTERN.source, "gi");
+  const amountMatches = [...body.matchAll(amountPattern)];
   const firstAmount = amountMatches[0];
   if (!firstAmount) return null;
 
@@ -175,19 +176,22 @@ function parsePdfTransactionRecord(record: string): ParsedStatementTransaction |
   if (parsedAmount === null) return null;
 
   let signedAmount = parsedAmount;
-  if (suffix === "D") {
-    signedAmount = -Math.abs(parsedAmount);
-  } else if (suffix === "C") {
-    signedAmount = Math.abs(parsedAmount);
-  } else if (!/^[+-]/.test(rawAmount)) {
-    const normalizedBody = normalizeText(body);
-    if (EXPENSE_HINTS.test(normalizedBody)) signedAmount = -Math.abs(parsedAmount);
-    else if (INCOME_HINTS.test(normalizedBody)) signedAmount = Math.abs(parsedAmount);
-    else return null; // Sem sinal ou indicação de crédito/débito, não presumimos a natureza.
+  const hasExplicitSign = /^[+-]/.test(rawAmount);
+  if (!hasExplicitSign) {
+    if (suffix === "D") {
+      signedAmount = -Math.abs(parsedAmount);
+    } else if (suffix === "C") {
+      signedAmount = Math.abs(parsedAmount);
+    } else {
+      const normalizedBody = normalizeText(body);
+      if (EXPENSE_HINTS.test(normalizedBody)) signedAmount = -Math.abs(parsedAmount);
+      else if (INCOME_HINTS.test(normalizedBody)) signedAmount = Math.abs(parsedAmount);
+      else return null;
+    }
   }
 
   const description = body
-    .replace(PDF_MONEY_PATTERN, " ")
+    .replace(new RegExp(PDF_MONEY_PATTERN.source, "gi"), " ")
     .replace(/\bsaldo(?:\s+(?:anterior|do dia|final|disponivel|bloqueado))?\b/gi, " ")
     .replace(/[|•]+/g, " ")
     .replace(/\s+/g, " ")
@@ -197,13 +201,25 @@ function parsePdfTransactionRecord(record: string): ParsedStatementTransaction |
   return normalizeRecord(dateValue, String(signedAmount), description);
 }
 
+function isIgnoredPdfLine(line: string): boolean {
+  const normalized = normalizeText(line);
+  return /^(?:data\s+(?:lancamentos|historico)|lancamentos\b|saldo em conta\b|extrato conta corrente\b|periodo de visualizacao\b|emitido em\b|posicao consolidada\b|descricao\s+valor\b|aviso\b)/.test(normalized)
+    || /^(?:saldo\b|consultas\b|central de atendimento\b|ouvidoria\b|sac\b)/.test(normalized)
+    || /(?:itau\.com|www\.)/.test(normalized);
+}
+
 /**
- * Interpreta o texto extraído de um extrato PDF. O parser exige sinal, D/C
- * ou uma descrição que indique claramente crédito/débito; valores ambíguos
- * são ignorados para evitar criar receitas e despesas invertidas.
+ * Interpreta texto extraído de extratos PDF. Valores com sinal são respeitados;
+ * valores sem sinal exigem marcador D/C isolado ou descrição inequívoca.
+ * Linhas de saldo e cabeçalhos de página são descartados.
  */
 export function parsePdfStatementText(text: string): ParsedStatementTransaction[] {
-  const lines = text.replace(/\u00a0/g, " ").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const lines = text
+    .replace(/\u00a0/g, " ")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
   const records: string[] = [];
   let current: string[] = [];
 
@@ -213,15 +229,16 @@ export function parsePdfStatementText(text: string): ParsedStatementTransaction[
   };
 
   for (const line of lines) {
+    if (isIgnoredPdfLine(line)) continue;
+
     if (/^\d{2}\/\d{2}\/\d{4}\b/.test(line)) {
       finishCurrent();
       current = [line];
       continue;
     }
 
-    const normalizedLine = normalizeText(line);
-    const isFooter = /(?:central de atendimento|ouvidoria|sac|itau\.com|www\.)/.test(normalizedLine);
-    if (current.length > 0 && current.length < 3 && !isFooter) current.push(line);
+    // Descrições longas do Itaú podem continuar em duas ou três linhas.
+    if (current.length > 0 && current.length < 5) current.push(line);
   }
   finishCurrent();
 
