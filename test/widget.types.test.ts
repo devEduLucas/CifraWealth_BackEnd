@@ -5,6 +5,7 @@ import {
   widgetFavoriteSchema,
   widgetQuickTransactionSchema,
   widgetVoiceTransactionSchema,
+  widgetVoiceCategorySchema,
 } from "../src/types/widget.types.js";
 
 test("widget session requires a UUID device identifier", () => {
@@ -109,4 +110,25 @@ test("voice widget transaction rejects invalid or incomplete movement data", () 
   assert.equal(widgetVoiceTransactionSchema.safeParse({ ...base, descricao: " " }).success, false);
   assert.equal(widgetVoiceTransactionSchema.safeParse({ ...base, data_transacao: "2026-02-31" }).success, false);
   assert.equal(widgetVoiceTransactionSchema.safeParse({ ...base, status: "confirmada" }).success, false);
+});
+
+
+test("voice widget category accepts a valid name and movement type", () => {
+  assert.equal(widgetVoiceCategorySchema.safeParse({
+    nome: "Pets",
+    tipo: "despesa",
+  }).success, true);
+});
+
+test("voice widget category rejects blank names, long names, missing type and extra fields", () => {
+  const base = { nome: "Pets", tipo: "despesa" };
+  assert.equal(widgetVoiceCategorySchema.safeParse({ ...base, nome: " " }).success, false);
+  assert.equal(widgetVoiceCategorySchema.safeParse({ ...base, nome: "x".repeat(51) }).success, false);
+  assert.equal(widgetVoiceCategorySchema.safeParse({ nome: "Pets" }).success, false);
+  assert.equal(widgetVoiceCategorySchema.safeParse({ ...base, tipo: "transferencia" }).success, false);
+  assert.equal(widgetVoiceCategorySchema.safeParse({ ...base, icone: "paw" }).success, false);
+  assert.equal(widgetVoiceCategorySchema.safeParse({
+    nome: "Importação bancária",
+    tipo: "despesa",
+  }).success, false);
 });

@@ -57,6 +57,14 @@ const voiceWidgetLimiter = rateLimit({
 app.use("/api/widgets/voice-categories", voiceWidgetLimiter);
 app.use("/api/widgets/voice-transactions", voiceWidgetLimiter);
 
+app.post("/api/widgets/voice-categories", rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Muitas categorias criadas pelo widget. Aguarde antes de tentar novamente." },
+}));
+
 app.use("/api/auth/login", authLimiter);
 app.use("/api/users/register", authLimiter);
 app.use("/api/users/verify-email", authLimiter);
