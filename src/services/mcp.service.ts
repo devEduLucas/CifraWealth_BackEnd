@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Request } from "express";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
@@ -306,7 +306,7 @@ export const mcpOAuthService = {
         const refreshExpiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
         await tx.mcp_oauth_sessions.create({
           data: {
-            id: randomBytes(16).toString("hex"),
+            id: randomUUID(),
             id_usuario: flow.id_usuario,
             client_id: clientId,
             access_token_hash: sha256(accessToken),
@@ -483,8 +483,8 @@ export const mcpServerService = {
     if (method === "initialize") {
       const requested = isRecord(payload.params) && typeof payload.params.protocolVersion === "string"
         ? payload.params.protocolVersion
-        : "2025-06-18";
-      const supported = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
+        : "2025-11-25";
+      const supported = new Set(["2025-11-25", "2025-06-18", "2025-03-26"]);
       return {
         status: 200,
         protocolVersion: supported.has(requested) ? requested : "2025-06-18",
