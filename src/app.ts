@@ -20,7 +20,7 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: "3mb" }));
 app.use(express.urlencoded({ extended: true, limit: "3mb" }));
 
-// Rate limiters for authentication and email sending
+// Rate limiters for authentication, email sending and background widget actions
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 30, // 30 requests per 15 min per IP
@@ -36,6 +36,14 @@ const resendLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: "Limite de solicitações de e-mail atingido. Tente novamente mais tarde." },
 });
+
+app.use("/api/widgets/quick-transactions", rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Muitos lançamentos pelo widget. Aguarde um instante e tente novamente." },
+}));
 
 app.use("/api/auth/login", authLimiter);
 app.use("/api/users/register", authLimiter);
