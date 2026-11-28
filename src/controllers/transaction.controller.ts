@@ -43,7 +43,11 @@ export const transactionController = {
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const userId = getUserId(req);
-      const transaction = await transactionService.create(userId, req.body);
+      const idempotencyKey = req.header("Idempotency-Key");
+      if (idempotencyKey && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        throw new AppError("O cabeçalho Idempotency-Key deve conter um UUID válido.", 400);
+      }
+      const transaction = await transactionService.create(userId, req.body, idempotencyKey);
       res.status(201).json(transaction);
     } catch (error) {
       next(error);
