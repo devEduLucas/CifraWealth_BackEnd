@@ -28,6 +28,10 @@ function errorResponse(res: Response, error: unknown, oauth = false) {
   return res.status(status).json({ message });
 }
 
+function routeParam(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? value as Record<string, unknown>
@@ -54,7 +58,7 @@ mcpRoutes.get("/oauth/authorize", oauthLimiter, async (req, res) => {
 
 mcpRoutes.get("/oauth/requests/:id", async (req, res) => {
   try {
-    const summary = await mcpOAuthService.getAuthorizationRequest(req.params.id ?? "");
+    const summary = await mcpOAuthService.getAuthorizationRequest(routeParam(req.params.id));
     res.status(200).json(summary);
   } catch (error) {
     errorResponse(res, error);
@@ -64,7 +68,7 @@ mcpRoutes.get("/oauth/requests/:id", async (req, res) => {
 mcpRoutes.post("/oauth/requests/:id/approve", authMiddleware, async (req, res) => {
   try {
     if (!req.userId) throw new AppError("Não autenticado.", 401);
-    const redirectUrl = await mcpOAuthService.approveAuthorization(req.params.id ?? "", req.userId);
+    const redirectUrl = await mcpOAuthService.approveAuthorization(routeParam(req.params.id), req.userId);
     res.status(200).json({ redirect_url: redirectUrl });
   } catch (error) {
     errorResponse(res, error);
@@ -73,7 +77,7 @@ mcpRoutes.post("/oauth/requests/:id/approve", authMiddleware, async (req, res) =
 
 mcpRoutes.post("/oauth/requests/:id/deny", async (req, res) => {
   try {
-    const redirectUrl = await mcpOAuthService.denyAuthorization(req.params.id ?? "");
+    const redirectUrl = await mcpOAuthService.denyAuthorization(routeParam(req.params.id));
     res.status(200).json({ redirect_url: redirectUrl });
   } catch (error) {
     errorResponse(res, error);
