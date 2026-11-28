@@ -35,3 +35,12 @@ export interface WidgetFavoriteResponse {
   posicao: number;
   fingerprint: string;
 }
+
+export const widgetVoiceTransactionSchema = z.object({
+  id_categoria: z.number().int().positive(),
+  valor: moneySchema,
+  tipo: z.enum(["receita", "despesa"]),
+  descricao: z.string().trim().min(1, "Descrição é obrigatória.").max(200),
+  data_transacao: dateOnlySchema,
+}).strict();
+export type WidgetVoiceTransactionInput = z.infer<typeof widgetVoiceTransactionSchema>;
