@@ -11,7 +11,7 @@ Permitir iniciar um lançamento por voz diretamente no widget do CifraWealth, se
 3. O `SpeechRecognizer` do Android reconhece uma única frase em `pt-BR`. O reconhecimento no dispositivo é preferido quando disponível; o provedor padrão pode usar rede, conforme a implementação instalada.
 4. O CifraWealth interpreta tipo, valor e descrição localmente.
 5. O app consulta somente as categorias da conta por `GET /api/widgets/voice-categories`.
-6. O usuário escolhe a categoria e confirma explicitamente o resumo.
+6. O app sugere uma categoria usando palavras-chave locais; o usuário pode escolher outra ou criar uma categoria ali mesmo. Depois, confirma explicitamente o resumo.
 7. O cliente envia a transação para `POST /api/widgets/voice-transactions`, usando a sessão restrita do widget e `Idempotency-Key`.
 
 O áudio e a frase reconhecida não são enviados ao backend. O backend recebe apenas os campos da transação após a confirmação do usuário.
@@ -25,6 +25,22 @@ O áudio e a frase reconhecida não são enviados ao backend. O backend recebe a
 Autenticação: `Authorization: Bearer <widget-token>`
 
 Retorna somente `id_categoria`, `nome` e `tipo` das categorias pertencentes à conta autenticada. A categoria exclusiva de importação bancária é omitida.
+
+### Criar categoria a partir da interface de voz
+
+`POST /api/widgets/voice-categories`
+
+Autenticação: `Authorization: Bearer <widget-token>`
+
+Corpo:
+```json
+{
+  "nome": "Pets",
+  "tipo": "despesa"
+}
+```
+
+A API limita o nome a 50 caracteres, exige o tipo da movimentação, rejeita campos extras, valida duplicidade por usuário/tipo e impede criar a categoria reservada para importação de extratos. A nova categoria pertence somente à conta autenticada e é retornada para ser selecionada na movimentação.
 
 ### Criar transação
 
