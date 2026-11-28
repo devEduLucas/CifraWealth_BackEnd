@@ -2,7 +2,8 @@ import type { NextFunction, Request, Response } from "express";
 import { widgetService } from "../services/widget.service.js";
 import { parseIdParam } from "../utils/parseIdParam.js";
 import { AppError } from "../utils/AppError.js";
-import type { WidgetQuickTransactionInput } from "../types/widget.types.js";
+import type { WidgetAssistantTransactionInput, WidgetQuickTransactionInput } from "../types/widget.types.js";
+import { categoryTypeSchema } from "../types/category.types.js";
 
 function getUserId(req: Request): number {
   if (!req.userId) throw new AppError("Não autenticado.", 401);
@@ -64,6 +65,44 @@ export const widgetController = {
     try {
       await widgetService.deleteFavorite(getUserId(req), parseIdParam(req));
       res.status(204).send();
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listAssistantCategories(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const requestedType = req.query.tipo;
+      let type: "receita" | "despesa" | undefined;
+      if (requestedType !== undefined) {
+        const parsed = categoryTypeSchema.safeParse(requestedType);
+        if (!parsed.success) throw new AppError("Tipo de categoria inválido.", 400);
+        type = parsed.data;
+      }
+
+      res.status(200).json(await widgetService.listAssistantCategories(getUserId(req), type));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async createAssistantTransaction(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const idempotencyKey = req.header("Idempotency-Key");
+      if (!idempotencyKey || !UUID_PATTERN.test(idempotencyKey)) {
+        throw new AppError("Chave de idempotência inválida ou ausente.", 400);
+      }
+
+      const input = req.body as WidgetAssistantTransactionInput;
+      const transaction = await widgetService.createAssistantTransaction(getUserId(req), input, idempotencyKey);
+      res.status(201).json({
+        id_transacao: transaction.id_transacao,
+        descricao: transaction.descricao,
+        valor: transaction.valor,
+        tipo: transaction.tipo,
+        data_transacao: transaction.data_transacao,
+        status: transaction.status,
+      });
     } catch (error) {
       next(error);
     }
