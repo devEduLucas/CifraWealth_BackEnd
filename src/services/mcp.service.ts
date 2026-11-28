@@ -14,6 +14,25 @@ const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000;
 const REFRESH_TOKEN_TTL_MS = 180 * 24 * 60 * 60 * 1000;
 const AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1000;
 const AUTHORIZATION_FLOW_TTL_MS = 10 * 60 * 1000;
+export type OAuthErrorCode =
+  | "invalid_request"
+  | "invalid_client"
+  | "invalid_grant"
+  | "unsupported_grant_type"
+  | "invalid_scope"
+  | "server_error";
+
+export class OAuthProtocolError extends Error {
+  constructor(
+    public readonly oauthCode: OAuthErrorCode,
+    public readonly statusCode: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "OAuthProtocolError";
+  }
+}
+
 const GOOGLE_REDIRECT_HOSTS = new Set([
   "oauth-redirect.googleusercontent.com",
   "oauth-redirect-sandbox.googleusercontent.com",
@@ -263,11 +282,11 @@ export const mcpOAuthService = {
         clientSecret = decodeURIComponent(decoded.slice(separator + 1));
       }
     }
-    if (!clientId || !clientSecret) throw new AppError("Autenticação do cliente OAuth obrigatória.", 401);
+    if (!clientId || !clientSecret) throw new OAuthProtocolError("invalid_client", 401, "Autenticação do cliente OAuth obrigatória.");
 
     const client = await prisma.mcp_oauth_clients.findUnique({ where: { client_id: clientId } });
     if (!client || !secureEquals(client.client_secret_hash, sha256(clientSecret))) {
-      throw new AppError("Credenciais do cliente OAuth inválidas.", 401);
+      throw new OAuthProtocolError("invalid_client", 401, "Credenciais do cliente OAuth inválidas.");
     }
 
     const grantType = typeof body.grant_type === "string" ? body.grant_type : "";
@@ -276,7 +295,7 @@ export const mcpOAuthService = {
       const verifier = typeof body.code_verifier === "string" ? body.code_verifier : "";
       const redirectUri = typeof body.redirect_uri === "string" ? body.redirect_uri : "";
       if (!code || verifier.length < 43 || verifier.length > 128) {
-        throw new AppError("Código de autorização ou PKCE inválido.", 400);
+        throw new OAuthProtocolError("invalid_request", 400, "Código de autorização ou PKCE inválido.");
       }
 
       const result = await prisma.$transaction(async (tx) => {
@@ -291,14 +310,14 @@ export const mcpOAuthService = {
           },
         });
         if (!flow || !flow.id_usuario || !secureEquals(flow.code_challenge, pkceChallenge(verifier))) {
-          throw new AppError("Código de autorização inválido, expirado ou PKCE não confere.", 400);
+          throw new OAuthProtocolError("invalid_grant", 400, "Código de autorização inválido, expirado ou PKCE não confere.");
         }
 
         const consumed = await tx.mcp_oauth_authorization_flows.updateMany({
           where: { id: flow.id, stage: "issued", used_at: null, expires_at: { gt: new Date() } },
           data: { used_at: new Date() },
         });
-        if (consumed.count !== 1) throw new AppError("Código de autorização já utilizado.", 400);
+        if (consumed.count !== 1) throw new OAuthProtocolError("invalid_grant", 400, "Código de autorização já utilizado.");
 
         const accessToken = randomToken();
         const refreshToken = randomToken(48);
@@ -329,7 +348,7 @@ export const mcpOAuthService = {
 
     if (grantType === "refresh_token") {
       const refreshToken = typeof body.refresh_token === "string" ? body.refresh_token : "";
-      if (!refreshToken) throw new AppError("Refresh token obrigatório.", 400);
+      if (!refreshToken) throw new OAuthProtocolError("invalid_request", 400, "Refresh token obrigatório.");
       const session = await prisma.mcp_oauth_sessions.findFirst({
         where: {
           client_id: clientId,
@@ -338,7 +357,7 @@ export const mcpOAuthService = {
           refresh_expires_at: { gt: new Date() },
         },
       });
-      if (!session) throw new AppError("Refresh token inválido ou expirado.", 401);
+      if (!session) throw new OAuthProtocolError("invalid_grant", 400, "Refresh token inválido ou expirado.");
 
       const accessToken = randomToken();
       const accessExpiresAt = new Date(Date.now() + ACCESS_TOKEN_TTL_MS);
@@ -361,7 +380,7 @@ export const mcpOAuthService = {
       };
     }
 
-    throw new AppError("grant_type não suportado.", 400);
+    throw new OAuthProtocolError("unsupported_grant_type", 400, "grant_type não suportado.");
   },
 
   async revokeToken(body: Record<string, unknown>, authorizationHeader?: string) {
@@ -376,11 +395,11 @@ export const mcpOAuthService = {
       }
     }
     const token = typeof body.token === "string" ? body.token : "";
-    if (!clientId || !clientSecret || !token) throw new AppError("Credenciais e token obrigatórios.", 400);
+    if (!clientId || !clientSecret || !token) throw new OAuthProtocolError("invalid_request", 400, "Credenciais e token obrigatórios.");
 
     const client = await prisma.mcp_oauth_clients.findUnique({ where: { client_id: clientId } });
     if (!client || !secureEquals(client.client_secret_hash, sha256(clientSecret))) {
-      throw new AppError("Credenciais OAuth inválidas.", 401);
+      throw new OAuthProtocolError("invalid_client", 401, "Credenciais OAuth inválidas.");
     }
     const tokenHash = sha256(token);
     await prisma.mcp_oauth_sessions.updateMany({
