@@ -13,6 +13,7 @@ O CifraWealth integra-se ao Gemini por um servidor MCP remoto com Streamable HTT
 
 - `MCP_SERVER_URL`: origem HTTPS do backend, sem `/api` e sem `/mcp`. Exemplo: `https://cifrawealth-backend.onrender.com`.
 - `FRONTEND_URL`: origem do frontend que hospeda a tela OAuth. Exemplo: `https://cifrawealth.vercel.app`.
+- `GOOGLE_CONNECTED_APP_VERIFICATION_TOKEN`: token secreto fornecido pelo Connected Console; mantenha apenas no ambiente do Render. Quando definido, o backend o publica em `/.well-known/google-connected-apps` no formato JSON exigido pelo Google.
 
 O backend possui valores padrão para produção, mas as duas variáveis devem ser confirmadas na configuração do serviço Render antes da publicação. Não coloque segredos de OAuth no frontend nem em arquivos versionados.
 
@@ -51,7 +52,8 @@ Após a publicação dos PRs e a aplicação da migration:
 
 1. Solicite acesso ao preview da Connected Apps Platform.
 2. Cadastre o nome, ícone, domínio, política de privacidade e termos do CifraWealth.
-3. Configure o MCP endpoint como `https://cifrawealth-backend.onrender.com/api/mcp`.
+3. Baixe o arquivo de verificação de domínio no Console, copie somente o valor de `verification_tokens[0]` para `GOOGLE_CONNECTED_APP_VERIFICATION_TOKEN` no Render e faça deploy. Confirme que `https://cifrawealth-backend.onrender.com/.well-known/google-connected-apps` retorna HTTP 200 sem redirecionamento.
+4. Configure o MCP endpoint como `https://cifrawealth-backend.onrender.com/api/mcp`.
 4. Configure OAuth usando os metadados públicos e o registro dinâmico de cliente.
 5. Selecione o escopo `mcp`.
 6. Marque `create_transaction` para exigir confirmação do usuário (HITL). A ferramenta também declara `destructiveHint: true`.
