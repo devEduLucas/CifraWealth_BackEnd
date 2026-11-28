@@ -50,7 +50,7 @@ export const widgetVoiceCategorySchema = z.object({
   nome: z.string().trim().min(1, "Nome é obrigatório.").max(50),
   tipo: z.enum(["receita", "despesa"]),
 }).strict().superRefine((value, context) => {
-  const normalizedName = value.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+  const normalizedName = value.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   if (normalizedName === "importacao bancaria") {
     context.addIssue({
       code: z.ZodIssueCode.custom,
