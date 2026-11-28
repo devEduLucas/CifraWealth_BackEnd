@@ -4,6 +4,7 @@ import {
   widgetDeviceSchema,
   widgetFavoriteSchema,
   widgetQuickTransactionSchema,
+  widgetAssistantTransactionSchema,
 } from "../src/types/widget.types.js";
 
 test("widget session requires a UUID device identifier", () => {
@@ -80,4 +81,32 @@ test("background action accepts only saved favorite id, fingerprint and date", (
   assert.equal("id_categoria" in parsed, false);
   assert.equal("valor" in parsed, false);
   assert.equal("descricao" in parsed, false);
+});
+
+
+test("assistant transaction accepts a complete valid transaction payload", () => {
+  const result = widgetAssistantTransactionSchema.safeParse({
+    id_categoria: 4,
+    valor: 32,
+    tipo: "despesa",
+    descricao: "Almoço",
+    data_transacao: "2026-11-28",
+  });
+  assert.equal(result.success, true);
+});
+
+test("assistant transaction rejects invalid category, amount, type, description and date", () => {
+  const base = {
+    id_categoria: 4,
+    valor: 32,
+    tipo: "despesa",
+    descricao: "Almoço",
+    data_transacao: "2026-11-28",
+  };
+
+  assert.equal(widgetAssistantTransactionSchema.safeParse({ ...base, id_categoria: 0 }).success, false);
+  assert.equal(widgetAssistantTransactionSchema.safeParse({ ...base, valor: 0 }).success, false);
+  assert.equal(widgetAssistantTransactionSchema.safeParse({ ...base, tipo: "transferencia" }).success, false);
+  assert.equal(widgetAssistantTransactionSchema.safeParse({ ...base, descricao: " " }).success, false);
+  assert.equal(widgetAssistantTransactionSchema.safeParse({ ...base, data_transacao: "2026-02-31" }).success, false);
 });
