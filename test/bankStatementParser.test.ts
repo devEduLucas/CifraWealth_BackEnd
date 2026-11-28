@@ -48,12 +48,12 @@ test("creates stable fingerprints for repeated statement entries", () => {
 });
 
 test("parses PDF statement rows using Brazilian debit and credit markers", () => {
-  const pdfText = \`Extrato de conta corrente
+  const pdfText = `Extrato de conta corrente
 Data Histórico Lançamento (R$) Saldo (R$)
 05/11/2026 PIX ENVIADO JOAO 50,00 D 1.450,00
 06/11/2026 PIX RECEBIDO MARIA 200,00 C 1.650,00
 07/11/2026 COMPRA SUPERMERCADO -180,00 1.470,00
-08/11/2026 Saldo do dia 1.470,00\`;
+08/11/2026 Saldo do dia 1.470,00`;
 
   const result = parsePdfStatementText(pdfText);
   assert.equal(result.length, 3);
@@ -67,7 +67,7 @@ Data Histórico Lançamento (R$) Saldo (R$)
 });
 
 test("parses Itaú PF statement layout, multiline descriptions and ignores daily balances", () => {
-  const pdfText = \`Extrato conta corrente
+  const pdfText = `Extrato conta corrente
 Período de visualização: 29/09/2026 até 28/11/2026
 Lançamentos
 Data Lançamentos Descrição Valor (R$) Saldo (R$)
@@ -83,7 +83,7 @@ CODE ERICA CRISTINA SILVA
 21/11/2026 PIX RECEBIDO CENTRAL DOS CALCADOS 80,00
 LTDA
 Data Lançamentos Descrição Valor (R$) Saldo (R$)
-20/11/2026 0,00\`;
+20/11/2026 0,00`;
 
   const result = parsePdfStatementText(pdfText);
   assert.equal(result.length, 5);
