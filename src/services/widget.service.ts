@@ -27,11 +27,11 @@ function toFavoriteResponse(favorite: Awaited<ReturnType<typeof widgetRepository
 async function ensureCategory(userId: number, categoryId: number, type: "receita" | "despesa") {
   const category = await categoryRepository.findByIdAndUser(categoryId, userId);
   if (!category) throw new AppError("Categoria não encontrada.", 404);
-  const normalizedCategoryName = category.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+  const normalizedCategoryName = category.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   if (normalizedCategoryName === "importacao bancaria") {
     throw new AppError("A categoria Importação bancária é exclusiva da importação de extratos.", 400);
   }
-  if (category.tipo !== type) throw new AppError("A categoria precisa ser do mesmo tipo do favorito.", 400);
+  if (category.tipo !== type) throw new AppError("A categoria deve corresponder ao tipo da movimentação.", 400);
 }
 
 export const widgetService = {
@@ -84,7 +84,7 @@ export const widgetService = {
     return categories
       .filter((category) => !type || category.tipo === type)
       .filter((category) => {
-        const normalizedName = category.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+        const normalizedName = category.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
         return normalizedName !== "importacao bancaria";
       })
       .map((category) => ({
