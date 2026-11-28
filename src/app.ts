@@ -7,6 +7,7 @@ import { errorMiddleware } from "./middlewares/error.middleware.js";
 import { notFoundMiddleware } from "./middlewares/notFound.middleware.js";
 import { router } from "./routes/index.js";
 import { env } from "./config/env.js";
+import { mcpOAuthService } from "./services/mcp.service.js";
 
 export const app = express();
 app.set("trust proxy", env.TRUST_PROXY);
@@ -63,6 +64,26 @@ app.use("/api/auth/reset-password", rateLimit({
   legacyHeaders: false,
   message: { message: "Muitas tentativas de redefinição. Aguarde alguns minutos antes de tentar novamente." },
 }));
+
+app.get("/.well-known/google-connected-apps", (_req, res) => {
+  const token = env.GOOGLE_CONNECTED_APP_VERIFICATION_TOKEN;
+  if (!token) {
+    res.status(404).json({ message: "Google Connected Apps domain verification is not configured." });
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.status(200).json({ verification_tokens: [token] });
+});
+
+app.get("/.well-known/oauth-authorization-server", (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.status(200).json(mcpOAuthService.authorizationServerMetadata());
+});
+
+app.get(["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/mcp"], (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.status(200).json(mcpOAuthService.protectedResourceMetadata());
+});
 
 app.use("/api", router);
 
