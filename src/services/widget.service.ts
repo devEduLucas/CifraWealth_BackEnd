@@ -79,6 +79,30 @@ export const widgetService = {
     }
   },
 
+  async listVoiceCategories(userId: number, type?: "receita" | "despesa") {
+    const categories = await categoryRepository.findAllByUser(userId);
+    return categories
+      .filter((category) => !type || category.tipo === type)
+      .filter((category) => {
+        const normalizedName = category.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+        return normalizedName !== "importacao bancaria";
+      })
+      .map((category) => ({
+        id_categoria: category.id_categoria,
+        nome: category.nome,
+        tipo: category.tipo as "receita" | "despesa",
+      }));
+  },
+
+  async createVoiceTransaction(
+    userId: number,
+    input: import("../types/widget.types.js").WidgetVoiceTransactionInput,
+    idempotencyKey: string
+  ) {
+    await ensureCategory(userId, input.id_categoria, input.tipo);
+    return transactionService.create(userId, input, idempotencyKey);
+  },
+
   async createQuickTransaction(
     userId: number,
     input: { id_widget_favorite: number; fingerprint: string; data_transacao: string },
