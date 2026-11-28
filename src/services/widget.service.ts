@@ -3,6 +3,7 @@ import { categoryRepository } from "../repositories/category.repository.js";
 import { transactionService } from "./transaction.service.js";
 import { widgetRepository } from "../repositories/widget.repository.js";
 import { AppError } from "../utils/AppError.js";
+import { categoryService } from "./category.service.js";
 import type {
   UpdateWidgetFavoriteInput,
   WidgetDeviceInput,
@@ -92,6 +93,22 @@ export const widgetService = {
         nome: category.nome,
         tipo: category.tipo as "receita" | "despesa",
       }));
+  },
+
+  async createVoiceCategory(
+    userId: number,
+    input: import("../types/widget.types.js").WidgetVoiceCategoryInput
+  ) {
+    const normalizedName = input.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+    if (normalizedName === "importacao bancaria") {
+      throw new AppError("Esse nome é reservado para a importação de extratos.", 400);
+    }
+    const category = await categoryService.create(userId, input);
+    return {
+      id_categoria: category.id_categoria,
+      nome: category.nome,
+      tipo: category.tipo,
+    };
   },
 
   async createVoiceTransaction(
