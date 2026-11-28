@@ -517,7 +517,7 @@ export const mcpServerService = {
           const categories = (await categoryRepository.findAllByUser(session.id_usuario))
             .filter((category) => typeValue === undefined || category.tipo === typeValue)
             .filter((category) => {
-              const normalized = category.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+              const normalized = category.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
               return normalized !== "importacao bancaria";
             })
             .map((category) => ({
@@ -526,7 +526,7 @@ export const mcpServerService = {
               tipo: category.tipo,
             }));
           const text = categories.length
-            ? categories.map((category) => `${category.id_categoria}: ${category.nome} (${category.tipo})`).join("\\n")
+            ? categories.map((category) => `${category.id_categoria}: ${category.nome} (${category.tipo})`).join("\n")
             : "Nenhuma categoria disponível.";
           return {
             status: 200,
@@ -556,7 +556,7 @@ export const mcpServerService = {
           const category = await categoryRepository.findByIdAndUser(Number(args.id_categoria), session.id_usuario);
           if (!category) throw new AppError("A categoria selecionada não pertence à sua conta.", 400);
           if (category.tipo !== type) throw new AppError("A categoria não corresponde ao tipo de movimentação.", 400);
-          const normalizedCategory = category.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+          const normalizedCategory = category.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
           if (normalizedCategory === "importacao bancaria") throw new AppError("A categoria de importação bancária não pode ser usada em lançamentos manuais.", 400);
 
           const requestId = id === undefined || id === null ? randomToken(16) : String(id);
