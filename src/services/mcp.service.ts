@@ -42,11 +42,11 @@ function secureEquals(left: string, right: string): boolean {
 }
 
 function baseUrl(): string {
-  return env.MCP_SERVER_URL.replace(/\\/+$/, "");
+  return env.MCP_SERVER_URL.replace(/\/+$/, "");
 }
 
 function frontendUrl(path: string): string {
-  const origin = (env.FRONTEND_URL ?? "http://localhost:5173").replace(/\\/+$/, "");
+  const origin = (env.FRONTEND_URL ?? "http://localhost:5173").replace(/\/+$/, "");
   return origin + path;
 }
 
@@ -55,7 +55,7 @@ function googleRedirectUriAllowed(value: string): boolean {
     const url = new URL(value);
     if (url.protocol !== "https:" || !GOOGLE_REDIRECT_HOSTS.has(url.hostname)) return false;
     if (url.search || url.hash || url.username || url.password) return false;
-    return /^\\/(r|a)\\/[A-Za-z0-9_-]+\\/?$/.test(url.pathname);
+    return /^\/(r|a)\/[A-Za-z0-9_-]+\/?$/.test(url.pathname);
   } catch {
     return false;
   }
