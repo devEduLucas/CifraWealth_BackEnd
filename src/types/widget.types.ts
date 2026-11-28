@@ -24,6 +24,15 @@ export const widgetQuickTransactionSchema = z.object({
 });
 export type WidgetQuickTransactionInput = z.infer<typeof widgetQuickTransactionSchema>;
 
+export const widgetAssistantTransactionSchema = z.object({
+  id_categoria: z.number().int().positive(),
+  valor: moneySchema,
+  tipo: z.enum(["receita", "despesa"]),
+  descricao: z.string().trim().min(1, "Descrição é obrigatória.").max(200),
+  data_transacao: dateOnlySchema,
+});
+export type WidgetAssistantTransactionInput = z.infer<typeof widgetAssistantTransactionSchema>;
+
 export interface WidgetFavoriteResponse {
   id_widget_favorite: number;
   titulo: string;
