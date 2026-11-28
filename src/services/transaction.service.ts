@@ -78,7 +78,8 @@ export const transactionService = {
         Number(transaction.valor) === Number(input.valor) &&
         transaction.tipo === input.tipo &&
         transaction.descricao === input.descricao &&
-        toDateOnlyString(transaction.data_transacao) === input.data_transacao
+        toDateOnlyString(transaction.data_transacao) === input.data_transacao &&
+        (transaction.status ?? "confirmada") === (input.status ?? (input.data_transacao > todayDateOnly() ? "pendente" : "confirmada"))
       );
     };
 
