@@ -19,6 +19,7 @@ model categorias {
   updated_at   DateTime?       @default(now()) @updatedAt @db.Timestamp(0)
   usuarios     usuarios        @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, map: "categorias_id_usuario_fkey")
   transacoes   transacoes[]
+  widget_favorites widget_favorites[]
 
   @@index([id_usuario], map: "idx_categorias_usuario")
   @@unique([id_usuario, nome, tipo], map: "uq_categorias_usuario_nome_tipo")
@@ -64,6 +65,39 @@ model transacoes {
   @@unique([id_usuario, quick_request_id], map: "uq_transacao_quick_request")
 }
 
+model widget_sessions {
+  id_widget_session Int       @id @default(autoincrement())
+  id_usuario        Int
+  device_id         String    @db.Char(36)
+  token_hash        String    @unique(map: "uq_widget_session_token_hash") @db.Char(64)
+  expires_at        DateTime  @db.DateTime(0)
+  revoked_at        DateTime? @db.DateTime(0)
+  created_at        DateTime  @default(now()) @db.Timestamp(0)
+  last_used_at      DateTime? @db.DateTime(0)
+  usuarios          usuarios  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, map: "fk_widget_session_user")
+
+  @@unique([id_usuario, device_id], map: "uq_widget_session_user_device")
+  @@index([expires_at], map: "idx_widget_session_expires")
+}
+
+model widget_favorites {
+  id_widget_favorite Int             @id @default(autoincrement())
+  id_usuario         Int
+  id_categoria       Int
+  titulo             String          @db.VarChar(30)
+  descricao          String          @db.VarChar(120)
+  valor              Decimal         @db.Decimal(10, 2)
+  tipo               transacoes_tipo
+  posicao            Int             @default(0)
+  created_at         DateTime        @default(now()) @db.Timestamp(0)
+  updated_at         DateTime        @default(now()) @updatedAt @db.Timestamp(0)
+  usuarios           usuarios        @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, map: "fk_widget_favorite_user")
+  categorias         categorias      @relation(fields: [id_categoria], references: [id_categoria], onDelete: Cascade, map: "fk_widget_favorite_category")
+
+  @@unique([id_usuario, posicao], map: "uq_widget_favorite_user_position")
+  @@index([id_categoria], map: "idx_widget_favorite_category")
+}
+
 model usuarios {
   id_usuario        Int                 @id @default(autoincrement())
   nome              String              @db.VarChar(50)
@@ -80,6 +114,8 @@ model usuarios {
   categorias        categorias[]
   metas_financeiras metas_financeiras[]
   transacoes        transacoes[]
+  widget_sessions   widget_sessions[]
+  widget_favorites  widget_favorites[]
 }
 
 enum categorias_tipo {
