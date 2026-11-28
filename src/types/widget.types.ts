@@ -18,10 +18,8 @@ export const updateWidgetFavoriteSchema = widgetFavoriteSchema.partial();
 export type UpdateWidgetFavoriteInput = z.infer<typeof updateWidgetFavoriteSchema>;
 
 export const widgetQuickTransactionSchema = z.object({
-  id_categoria: z.number().int().positive(),
-  valor: moneySchema,
-  tipo: z.enum(["receita", "despesa"]),
-  descricao: z.string().trim().min(1).max(200),
+  id_widget_favorite: z.number().int().positive(),
+  fingerprint: z.string().regex(/^[a-f0-9]{64}$/i, "Favorito inválido."),
   data_transacao: dateOnlySchema,
 });
 export type WidgetQuickTransactionInput = z.infer<typeof widgetQuickTransactionSchema>;
@@ -35,4 +33,5 @@ export interface WidgetFavoriteResponse {
   id_categoria: number;
   categoria_nome: string;
   posicao: number;
+  fingerprint: string;
 }
