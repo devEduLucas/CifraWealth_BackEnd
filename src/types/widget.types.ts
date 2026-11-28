@@ -44,3 +44,10 @@ export const widgetVoiceTransactionSchema = z.object({
   data_transacao: dateOnlySchema,
 }).strict();
 export type WidgetVoiceTransactionInput = z.infer<typeof widgetVoiceTransactionSchema>;
+
+
+export const widgetVoiceCategorySchema = z.object({
+  nome: z.string().trim().min(1, "Nome é obrigatório.").max(50),
+  tipo: z.enum(["receita", "despesa"]),
+}).strict();
+export type WidgetVoiceCategoryInput = z.infer<typeof widgetVoiceCategorySchema>;
