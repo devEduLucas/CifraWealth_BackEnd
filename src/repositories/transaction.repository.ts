@@ -44,6 +44,12 @@ export const transactionRepository = {
     return prisma.transacoes.findFirst({ where: { id_transacao: id, id_usuario: userId } });
   },
 
+  findByQuickRequestId(userId: number, quickRequestId: string): Promise<transacoes | null> {
+    return prisma.transacoes.findFirst({
+      where: { id_usuario: userId, quick_request_id: quickRequestId },
+    });
+  },
+
   create(
     userId: number,
     data: {
@@ -53,6 +59,7 @@ export const transactionRepository = {
       descricao: string;
       data_transacao: Date;
       status?: "confirmada" | "pendente";
+      quick_request_id?: string;
     }
   ): Promise<transacoes> {
     return prisma.transacoes.create({
@@ -64,6 +71,7 @@ export const transactionRepository = {
         descricao: data.descricao,
         data_transacao: data.data_transacao,
         status: data.status ?? "confirmada",
+        ...(data.quick_request_id !== undefined && { quick_request_id: data.quick_request_id }),
       },
     });
   },
