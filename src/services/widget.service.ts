@@ -99,7 +99,7 @@ export const widgetService = {
     userId: number,
     input: import("../types/widget.types.js").WidgetVoiceCategoryInput
   ) {
-    const normalizedName = input.nome.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+    const normalizedName = input.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
     if (normalizedName === "importacao bancaria") {
       throw new AppError("Esse nome é reservado para a importação de extratos.", 400);
     }
