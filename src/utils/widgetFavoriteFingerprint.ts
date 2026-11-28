@@ -11,13 +11,13 @@ export interface WidgetFavoriteFingerprintInput {
 
 export function widgetFavoriteFingerprint(favorite: WidgetFavoriteFingerprintInput): string {
   return createHash("sha256")
-    .update(JSON.stringify([
+    .update([
       favorite.id_widget_favorite,
       favorite.id_categoria,
       favorite.titulo,
       favorite.descricao,
       Number(favorite.valor).toFixed(2),
       favorite.tipo,
-    ]))
+    ].join("|"))
     .digest("hex");
 }
