@@ -95,7 +95,7 @@ export const widgetRepository = {
         descricao: input.descricao,
         valor: input.valor,
         tipo: input.tipo,
-        posicao: input.posicao ?? position,
+        posicao: position,
       },
       include: { categorias: { select: { nome: true, tipo: true } } },
     });
@@ -108,7 +108,7 @@ export const widgetRepository = {
       ...(data.descricao !== undefined && { descricao: data.descricao }),
       ...(data.valor !== undefined && { valor: data.valor }),
       ...(data.tipo !== undefined && { tipo: data.tipo }),
-      ...(data.posicao !== undefined && { posicao: data.posicao }),
+
     };
     return prisma.widget_favorites.update({
       where: { id_widget_favorite: id, id_usuario: userId },
