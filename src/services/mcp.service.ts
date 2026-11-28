@@ -65,7 +65,8 @@ function baseUrl(): string {
 }
 
 function frontendUrl(path: string): string {
-  const origin = (env.FRONTEND_URL ?? "http://localhost:5173").replace(/\/+$/, "");
+  const fallbackOrigin = env.NODE_ENV === "production" ? "https://cifrawealth.vercel.app" : "http://localhost:5173";
+  const origin = (env.FRONTEND_URL ?? fallbackOrigin).replace(/\/+$/, "");
   return origin + path;
 }
 
@@ -164,6 +165,7 @@ export const mcpOAuthService = {
       response_types: ["code"],
       token_endpoint_auth_method: "client_secret_post",
       client_id_issued_at: Math.floor(Date.now() / 1000),
+      client_secret_expires_at: 0,
     };
   },
 
