@@ -64,17 +64,60 @@ export const transactionService = {
     return toTransactionResponse(transaction);
   },
 
-  async create(userId: number, input: CreateTransactionInput): Promise<TransactionResponse> {
+  async create(
+    userId: number,
+    input: CreateTransactionInput,
+    quickRequestId?: string
+  ): Promise<TransactionResponse> {
     await ensureCategoryExists(input.id_categoria, userId, input.tipo);
-    const transaction = await transactionRepository.create(userId, {
-      id_categoria: input.id_categoria,
-      valor: toDecimal(input.valor),
-      tipo: input.tipo,
-      descricao: input.descricao,
-      data_transacao: parseDateOnly(input.data_transacao),
-      status: input.status ?? (input.data_transacao > todayDateOnly() ? 'pendente' : 'confirmada'),
-    });
-    return toTransactionResponse(transaction);
+
+    const matchesRequest = (transaction: Awaited<ReturnType<typeof transactionRepository.findByQuickRequestId>>): boolean => {
+      if (!transaction) return false;
+      return (
+        transaction.id_categoria === input.id_categoria &&
+        Number(transaction.valor) === Number(input.valor) &&
+        transaction.tipo === input.tipo &&
+        transaction.descricao === input.descricao &&
+        toDateOnlyString(transaction.data_transacao) === input.data_transacao &&
+        (transaction.status ?? "confirmada") === (input.status ?? (input.data_transacao > todayDateOnly() ? "pendente" : "confirmada"))
+      );
+    };
+
+    if (quickRequestId) {
+      const existing = await transactionRepository.findByQuickRequestId(userId, quickRequestId);
+      if (existing) {
+        if (!matchesRequest(existing)) {
+          throw new AppError("Este identificador de lançamento já foi utilizado com outros dados.", 409);
+        }
+        return toTransactionResponse(existing);
+      }
+    }
+
+    try {
+      const transaction = await transactionRepository.create(userId, {
+        id_categoria: input.id_categoria,
+        valor: toDecimal(input.valor),
+        tipo: input.tipo,
+        descricao: input.descricao,
+        data_transacao: parseDateOnly(input.data_transacao),
+        status: input.status ?? (input.data_transacao > todayDateOnly() ? 'pendente' : 'confirmada'),
+        ...(quickRequestId !== undefined && { quick_request_id: quickRequestId }),
+      });
+      return toTransactionResponse(transaction);
+    } catch (error) {
+      // A concurrent retry may reach the database before the first request finishes.
+      // The unique index guarantees only one transaction is created.
+      if (quickRequestId && typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        const existing = await transactionRepository.findByQuickRequestId(userId, quickRequestId);
+        if (existing) {
+          if (!matchesRequest(existing)) {
+            throw new AppError("Este identificador de lançamento já foi utilizado com outros dados.", 409);
+          }
+          return toTransactionResponse(existing);
+        }
+      }
+      throw error;
+    }
   },
 
   async update(
