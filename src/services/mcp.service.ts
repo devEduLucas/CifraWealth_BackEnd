@@ -441,7 +441,7 @@ const MCP_TOOLS = [
       required: ["tipo", "valor", "descricao", "id_categoria"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
 ] as const;
 
@@ -487,9 +487,9 @@ export const mcpServerService = {
       const supported = new Set(["2025-11-25", "2025-06-18", "2025-03-26"]);
       return {
         status: 200,
-        protocolVersion: supported.has(requested) ? requested : "2025-06-18",
+        protocolVersion: supported.has(requested) ? requested : "2025-11-25",
         body: jsonRpcResult(id, {
-          protocolVersion: supported.has(requested) ? requested : "2025-06-18",
+          protocolVersion: supported.has(requested) ? requested : "2025-11-25",
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "cifrawealth", title: "CifraWealth", version: "1.0.0" },
           instructions: "O CifraWealth permite consultar as categorias do usuário e registrar uma receita ou despesa mediante pedido e confirmação explícitos. Não oferece acesso a saldos, histórico, edição ou exclusão de transações.",
