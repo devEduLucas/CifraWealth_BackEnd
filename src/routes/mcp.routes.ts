@@ -1,0 +1,130 @@
+import { Router } from "express";
+import type { Request, Response } from "express";
+import rateLimit from "express-rate-limit";
+import { authMiddleware } from "../middlewares/auth.middleware.js";
+import { AppError } from "../utils/AppError.js";
+import { mcpOAuthService, mcpServerService } from "../services/mcp.service.js";
+
+export const mcpRoutes = Router();
+
+const oauthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "temporarily_unavailable", error_description: "Muitas solicitações OAuth. Tente novamente mais tarde." },
+});
+
+function errorResponse(res: Response, error: unknown, oauth = false) {
+  const status = error instanceof AppError ? error.statusCode : 500;
+  const message = error instanceof Error ? error.message : "Não foi possível concluir a solicitação.";
+  if (oauth) {
+    const code = status === 401 ? "invalid_client"
+      : status === 400 || status === 404 ? "invalid_request"
+      : status === 409 ? "invalid_grant"
+      : "server_error";
+    return res.status(status).json({ error: code, error_description: message });
+  }
+  return res.status(status).json({ message });
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+mcpRoutes.post("/oauth/register", oauthLimiter, async (req, res) => {
+  try {
+    const client = await mcpOAuthService.registerClient(req.body);
+    res.status(201).json(client);
+  } catch (error) {
+    errorResponse(res, error, true);
+  }
+});
+
+mcpRoutes.get("/oauth/authorize", oauthLimiter, async (req, res) => {
+  try {
+    const redirectUrl = await mcpOAuthService.beginAuthorization(req.query as Record<string, unknown>);
+    res.redirect(302, redirectUrl);
+  } catch (error) {
+    errorResponse(res, error, true);
+  }
+});
+
+mcpRoutes.get("/oauth/requests/:id", async (req, res) => {
+  try {
+    const summary = await mcpOAuthService.getAuthorizationRequest(req.params.id ?? "");
+    res.status(200).json(summary);
+  } catch (error) {
+    errorResponse(res, error);
+  }
+});
+
+mcpRoutes.post("/oauth/requests/:id/approve", authMiddleware, async (req, res) => {
+  try {
+    if (!req.userId) throw new AppError("Não autenticado.", 401);
+    const redirectUrl = await mcpOAuthService.approveAuthorization(req.params.id ?? "", req.userId);
+    res.status(200).json({ redirect_url: redirectUrl });
+  } catch (error) {
+    errorResponse(res, error);
+  }
+});
+
+mcpRoutes.post("/oauth/requests/:id/deny", async (req, res) => {
+  try {
+    const redirectUrl = await mcpOAuthService.denyAuthorization(req.params.id ?? "");
+    res.status(200).json({ redirect_url: redirectUrl });
+  } catch (error) {
+    errorResponse(res, error);
+  }
+});
+
+mcpRoutes.post("/oauth/token", oauthLimiter, async (req, res) => {
+  try {
+    const tokens = await mcpOAuthService.exchangeToken(asRecord(req.body), req.header("Authorization"));
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
+    res.status(200).json(tokens);
+  } catch (error) {
+    errorResponse(res, error, true);
+  }
+});
+
+mcpRoutes.post("/oauth/revoke", oauthLimiter, async (req, res) => {
+  try {
+    await mcpOAuthService.revokeToken(asRecord(req.body), req.header("Authorization"));
+    res.status(200).send();
+  } catch (error) {
+    errorResponse(res, error, true);
+  }
+});
+
+mcpRoutes.post("/", async (req: Request, res: Response) => {
+  try {
+    const result = await mcpServerService.handleRequest(req, req.body);
+    if (result.status === 202) {
+      res.status(202).send();
+      return;
+    }
+    if (result.status === 401) {
+      const metadataUrl = `${req.protocol}://${req.get("host")}/.well-known/oauth-protected-resource`;
+      res.setHeader("WWW-Authenticate", `Bearer resource_metadata="${metadataUrl}"`);
+    }
+    if (result.protocolVersion) {
+      res.setHeader("MCP-Protocol-Version", result.protocolVersion);
+    }
+    res.status(result.status).json(result.body);
+  } catch {
+    res.status(500).json({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32603, message: "Internal MCP server error." },
+    });
+  }
+});
+
+mcpRoutes.get("/", (_req, res) => {
+  res.setHeader("Allow", "POST");
+  res.status(405).json({ message: "MCP Streamable HTTP accepts POST requests." });
+});
