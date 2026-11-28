@@ -12,7 +12,6 @@ export const widgetFavoriteSchema = z.object({
   valor: moneySchema,
   tipo: z.enum(["receita", "despesa"]),
   id_categoria: z.number().int().positive(),
-  posicao: z.number().int().min(0).max(3).optional(),
 });
 export type WidgetFavoriteInput = z.infer<typeof widgetFavoriteSchema>;
 export const updateWidgetFavoriteSchema = widgetFavoriteSchema.partial();
