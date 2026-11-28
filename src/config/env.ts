@@ -33,6 +33,7 @@ const envSchema = z.object({
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().url().default("https://cifrawealth-backend.onrender.com")
   ),
+  GOOGLE_CONNECTED_APP_VERIFICATION_TOKEN: optionalEnvString,
   // Brevo (antigo Sendinblue) - API REST via HTTPS (porta 443)
   BREVO_API_KEY: optionalEnvString,
   BREVO_SENDER_EMAIL: optionalEmailEnv,
