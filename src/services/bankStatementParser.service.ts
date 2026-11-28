@@ -110,8 +110,13 @@ function parseCsv(text: string): ParsedStatementTransaction[] {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim());
   if (lines.length < 2) return [];
 
-  const delimiter = (lines[0].match(/;/g)?.length ?? 0) > (lines[0].match(/,/g)?.length ?? 0) ? ";" : ",";
-  const headers = splitCsvLine(lines[0], delimiter).map(normalizeText);
+  // With noUncheckedIndexedAccess, TypeScript does not infer that lines[0]
+  // exists from the length check above. Keep a narrowed local reference.
+  const headerLine = lines[0];
+  if (headerLine === undefined) return [];
+
+  const delimiter = (headerLine.match(/;/g)?.length ?? 0) > (headerLine.match(/,/g)?.length ?? 0) ? ";" : ",";
+  const headers = splitCsvLine(headerLine, delimiter).map(normalizeText);
   const findColumn = (names: string[]) => headers.findIndex((header) => names.some((name) => header.includes(name)));
 
   const dateIndex = findColumn(["data", "date", "dt"]);
