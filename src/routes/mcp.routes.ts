@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
+import { createHash } from "node:crypto";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { AppError } from "../utils/AppError.js";
 import { mcpOAuthService, mcpServerService, OAuthProtocolError } from "../services/mcp.service.js";
@@ -8,12 +9,40 @@ import { env } from "../config/env.js";
 
 export const mcpRoutes = Router();
 
-const oauthLimiter = rateLimit({
+const registrationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "temporarily_unavailable", error_description: "Muitas solicitações OAuth. Tente novamente mais tarde." },
+  message: { error: "temporarily_unavailable", error_description: "Muitas solicitações de registro OAuth. Tente novamente mais tarde." },
+});
+
+const authorizationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "temporarily_unavailable", error_description: "Muitas solicitações de autorização. Tente novamente mais tarde." },
+});
+
+const tokenLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "temporarily_unavailable", error_description: "Muitas solicitações de token. Tente novamente mais tarde." },
+});
+
+const mcpLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const authorization = req.header("Authorization");
+    const identity = authorization ?? req.ip ?? "anonymous";
+    return createHash("sha256").update(identity).digest("hex");
+  },
 });
 
 function errorResponse(res: Response, error: unknown, oauth = false) {
@@ -43,7 +72,7 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-mcpRoutes.post("/oauth/register", oauthLimiter, async (req, res) => {
+mcpRoutes.post("/oauth/register", registrationLimiter, async (req, res) => {
   try {
     const client = await mcpOAuthService.registerClient(req.body);
     res.setHeader("Cache-Control", "no-store");
@@ -54,7 +83,7 @@ mcpRoutes.post("/oauth/register", oauthLimiter, async (req, res) => {
   }
 });
 
-mcpRoutes.get("/oauth/authorize", oauthLimiter, async (req, res) => {
+mcpRoutes.get("/oauth/authorize", authorizationLimiter, async (req, res) => {
   try {
     const redirectUrl = await mcpOAuthService.beginAuthorization(req.query as Record<string, unknown>);
     res.redirect(302, redirectUrl);
@@ -91,7 +120,7 @@ mcpRoutes.post("/oauth/requests/:id/deny", async (req, res) => {
   }
 });
 
-mcpRoutes.post("/oauth/token", oauthLimiter, async (req, res) => {
+mcpRoutes.post("/oauth/token", tokenLimiter, async (req, res) => {
   try {
     const tokens = await mcpOAuthService.exchangeToken(asRecord(req.body), req.header("Authorization"));
     res.setHeader("Cache-Control", "no-store");
@@ -102,7 +131,7 @@ mcpRoutes.post("/oauth/token", oauthLimiter, async (req, res) => {
   }
 });
 
-mcpRoutes.post("/oauth/revoke", oauthLimiter, async (req, res) => {
+mcpRoutes.post("/oauth/revoke", tokenLimiter, async (req, res) => {
   try {
     await mcpOAuthService.revokeToken(asRecord(req.body), req.header("Authorization"));
     res.status(200).send();
@@ -111,12 +140,7 @@ mcpRoutes.post("/oauth/revoke", oauthLimiter, async (req, res) => {
   }
 });
 
-mcpRoutes.post("/", rateLimit({
-  windowMs: 60 * 1000,
-  max: 120,
-  standardHeaders: true,
-  legacyHeaders: false,
-}), async (req: Request, res: Response) => {
+mcpRoutes.post("/", mcpLimiter, async (req: Request, res: Response) => {
   try {
     const result = await mcpServerService.handleRequest(req, req.body);
     if (result.status === 202) {
