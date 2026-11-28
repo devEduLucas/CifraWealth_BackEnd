@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { widgetService } from "../services/widget.service.js";
 import { parseIdParam } from "../utils/parseIdParam.js";
 import { AppError } from "../utils/AppError.js";
-import type { WidgetQuickTransactionInput, WidgetVoiceTransactionInput } from "../types/widget.types.js";
+import type { WidgetQuickTransactionInput, WidgetVoiceCategoryInput, WidgetVoiceTransactionInput } from "../types/widget.types.js";
 
 function getUserId(req: Request): number {
   if (!req.userId) throw new AppError("Não autenticado.", 401);
@@ -81,6 +81,17 @@ export const widgetController = {
       }
       res.setHeader("Cache-Control", "no-store");
       res.status(200).json(await widgetService.listVoiceCategories(getUserId(req), type));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async createVoiceCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const input = req.body as WidgetVoiceCategoryInput;
+      const category = await widgetService.createVoiceCategory(getUserId(req), input);
+      res.setHeader("Cache-Control", "no-store");
+      res.status(201).json(category);
     } catch (error) {
       next(error);
     }
