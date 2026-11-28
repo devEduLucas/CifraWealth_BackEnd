@@ -3,7 +3,7 @@
 ## Fluxo
 
 - Importação manual pelo seletor de arquivos do aplicativo.
-- Formatos aceitos: OFX, CSV e PDF com camada de texto selecionável.
+- Formatos aceitos: OFX, CSV e PDF com camada de texto selecionável, incluindo extratos de conta corrente do Itaú PF.
 - Arquivos enviados ao backend autenticado; limite de 2 MB e 5.000 movimentações.
 - PDFs limitados a 100 páginas por importação.
 - Cada lançamento é salvo como **pendente**, na categoria "Importação bancária" (receita ou despesa).
@@ -20,7 +20,7 @@ O parser reconhece datas no formato `DD/MM/AAAA`, valores brasileiros com vírgu
 
 PDFs escaneados como imagem, protegidos por senha ou sem texto selecionável ainda não são suportados. Nesses casos, o aplicativo apresenta uma mensagem para o usuário em vez de criar lançamentos estimados. OCR poderá ser adicionado futuramente.
 
-O layout do extrato Itaú PF ainda precisa ser validado com um arquivo real sem dados pessoais. A estrutura de PDF varia entre bancos e versões do documento; não se deve considerar o parser homologado para o Itaú antes desse teste.
+O parser foi ajustado com um exemplo de extrato Itaú PF: reconhece datas, PIX enviados/recebidos, pagamentos de PIX QR, descrições que continuam na linha seguinte e ignora os saldos diários e cabeçalhos repetidos. Ainda é recomendável validar outros períodos/variações do documento Itaú antes de considerar todos os layouts bancários homologados.
 
 ## OFX
 
