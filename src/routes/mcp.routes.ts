@@ -46,6 +46,8 @@ function asRecord(value: unknown): Record<string, unknown> {
 mcpRoutes.post("/oauth/register", oauthLimiter, async (req, res) => {
   try {
     const client = await mcpOAuthService.registerClient(req.body);
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
     res.status(201).json(client);
   } catch (error) {
     errorResponse(res, error, true);
