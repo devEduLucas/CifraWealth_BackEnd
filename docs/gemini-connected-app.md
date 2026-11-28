@@ -17,6 +17,30 @@ O CifraWealth integra-se ao Gemini por um servidor MCP remoto com Streamable HTT
 
 O backend possui valores padrão para produção, mas as duas variáveis devem ser confirmadas na configuração do serviço Render antes da publicação. Não coloque segredos de OAuth no frontend nem em arquivos versionados.
 
+## Texto sugerido para o Connected Console
+
+**Nome:** CifraWealth
+
+**Descrição (menos de 30 palavras):**
+Registre receitas e despesas por comando de voz, escolhendo categorias da sua conta e confirmando cada lançamento no CifraWealth.
+
+**Capacidades:**
+- Registrar despesas por comando de voz no Gemini.
+- Registrar receitas em categorias da conta do usuário.
+- Consultar categorias disponíveis antes de confirmar um lançamento financeiro.
+
+**Exemplos de prompts:**
+- `@CifraWealth registre uma despesa de R$ 32,00 no almoço.`
+- `@CifraWealth registre uma receita de R$ 1.500,00 referente a um serviço.`
+- `Registre no CifraWealth uma despesa de R$ 85,00 no mercado ontem.`
+
+**URLs públicas:**
+- Termos de uso: `https://cifrawealth.vercel.app/termos-de-uso`
+- Política de privacidade: `https://cifrawealth.vercel.app/politica-de-privacidade`
+- Site: `https://cifrawealth.vercel.app`
+
+O Google exige ao menos três capacidades e três prompts de exemplo; pelo menos dois prompts devem começar com `@CifraWealth`.
+
 ## Ferramentas declaradas
 
 As ferramentas são estáticas e limitadas:
