@@ -46,7 +46,14 @@ export const widgetService = {
     if (count >= 4) throw new AppError("O widget permite até quatro favoritos.", 409);
     const position = await widgetRepository.nextFavoritePosition(userId);
     if (position < 0) throw new AppError("Não há espaço disponível no widget.", 409);
-    return toFavoriteResponse(await widgetRepository.createFavorite(userId, input, position));
+    try {
+      return toFavoriteResponse(await widgetRepository.createFavorite(userId, input, position));
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        throw new AppError("Os favoritos foram alterados em outra solicitação. Atualize a lista e tente novamente.", 409);
+      }
+      throw error;
+    }
   },
 
   async updateFavorite(userId: number, id: number, input: UpdateWidgetFavoriteInput): Promise<WidgetFavoriteResponse> {
@@ -55,7 +62,14 @@ export const widgetService = {
     const nextType = input.tipo ?? current.tipo;
     const nextCategory = input.id_categoria ?? current.id_categoria;
     await ensureCategory(userId, nextCategory, nextType);
-    return toFavoriteResponse(await widgetRepository.updateFavorite(userId, id, input));
+    try {
+      return toFavoriteResponse(await widgetRepository.updateFavorite(userId, id, input));
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        throw new AppError("Não foi possível atualizar a posição deste favorito.", 409);
+      }
+      throw error;
+    }
   },
 
   async deleteFavorite(userId: number, id: number): Promise<void> {
