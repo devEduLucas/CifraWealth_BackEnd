@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { AppError } from "../utils/AppError.js";
-import { mcpOAuthService, mcpServerService } from "../services/mcp.service.js";
+import { mcpOAuthService, mcpServerService, OAuthProtocolError } from "../services/mcp.service.js";
 import { env } from "../config/env.js";
 
 export const mcpRoutes = Router();
@@ -17,13 +17,17 @@ const oauthLimiter = rateLimit({
 });
 
 function errorResponse(res: Response, error: unknown, oauth = false) {
-  const status = error instanceof AppError ? error.statusCode : 500;
+  const status = error instanceof OAuthProtocolError
+    ? error.statusCode
+    : error instanceof AppError ? error.statusCode : 500;
   const message = error instanceof Error ? error.message : "Não foi possível concluir a solicitação.";
   if (oauth) {
-    const code = status === 401 ? "invalid_client"
-      : status === 400 || status === 404 ? "invalid_request"
-      : status === 409 ? "invalid_grant"
-      : "server_error";
+    const code = error instanceof OAuthProtocolError
+      ? error.oauthCode
+      : status === 401 ? "invalid_client"
+        : status === 400 || status === 404 ? "invalid_request"
+          : status === 409 ? "invalid_grant"
+            : "server_error";
     return res.status(status).json({ error: code, error_description: message });
   }
   return res.status(status).json({ message });
