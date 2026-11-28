@@ -1,6 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
 import { widgetService } from "../services/widget.service.js";
-import { transactionService } from "../services/transaction.service.js";
 import { parseIdParam } from "../utils/parseIdParam.js";
 import { AppError } from "../utils/AppError.js";
 import type { WidgetQuickTransactionInput } from "../types/widget.types.js";
@@ -78,10 +77,7 @@ export const widgetController = {
         throw new AppError("Chave de idempotência inválida ou ausente.", 400);
       }
       const input = req.body as WidgetQuickTransactionInput;
-      const transaction = await transactionService.create(userId, {
-        ...input,
-        status: "confirmada",
-      }, idempotencyKey);
+      const transaction = await widgetService.createQuickTransaction(userId, input, idempotencyKey);
       res.status(201).json(transaction);
     } catch (error) {
       next(error);
