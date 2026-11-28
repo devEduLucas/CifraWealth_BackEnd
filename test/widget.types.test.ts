@@ -127,4 +127,8 @@ test("voice widget category rejects blank names, long names, missing type and ex
   assert.equal(widgetVoiceCategorySchema.safeParse({ nome: "Pets" }).success, false);
   assert.equal(widgetVoiceCategorySchema.safeParse({ ...base, tipo: "transferencia" }).success, false);
   assert.equal(widgetVoiceCategorySchema.safeParse({ ...base, icone: "paw" }).success, false);
+  assert.equal(widgetVoiceCategorySchema.safeParse({
+    nome: "Importação bancária",
+    tipo: "despesa",
+  }).success, false);
 });
