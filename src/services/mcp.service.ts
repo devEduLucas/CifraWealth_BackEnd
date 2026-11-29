@@ -465,7 +465,9 @@ function toolResult(id: unknown, text: string, structuredContent: unknown) {
 }
 
 function toolErrorResult(id: unknown, error: unknown) {
-  const message = error instanceof Error ? error.message : "Não foi possível concluir a solicitação.";
+  const message = error instanceof AppError
+    ? error.message
+    : "Não foi possível concluir a solicitação.";
   return {
     status: 200,
     body: jsonRpcResult(id, {
