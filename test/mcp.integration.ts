@@ -6,6 +6,7 @@ import { prisma } from "../src/lib/prisma.js";
 import { env } from "../src/config/env.js";
 import { mcpServerService } from "../src/services/mcp.service.js";
 import { todayDateOnly } from "../src/utils/formatDate.js";
+import { userRepository } from "../src/repositories/user.repository.js";
 
 type CategoryResult = {
   id_categoria: number;
@@ -251,6 +252,22 @@ test("MCP: cria categorias, registra e consulta transações e resume somente os
     assert.equal(summaryB.structuredContent?.total_receitas, 0);
     assert.equal(summaryB.structuredContent?.total_despesas, 0);
     assert.equal(summaryB.structuredContent?.saldo, 0);
+
+    const currentUserB = await prisma.usuarios.findUniqueOrThrow({
+      where: { id_usuario: userB.id_usuario },
+    });
+    const credentialUpdate = await userRepository.updatePasswordIfCurrent(
+      currentUserB,
+      randomBytes(32).toString("hex"),
+    );
+    assert.equal(credentialUpdate.count, 1);
+
+    const revokedSessionCall = await mcpServerService.handleRequest(requestFor(accessB), {
+      jsonrpc: "2.0",
+      id: "after-credential-change",
+      method: "tools/list",
+    });
+    assert.equal(revokedSessionCall.status, 401, "A troca de senha deve revogar imediatamente a sessão MCP existente.");
   } finally {
     if (clientId) {
       await prisma.mcp_oauth_clients.deleteMany({ where: { client_id: clientId } });
