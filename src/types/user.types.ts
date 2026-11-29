@@ -34,12 +34,14 @@ export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
 export const loginUserSchema = z.object({
   email: z.string().trim().toLowerCase().email("E-mail inválido."),
   password: z.string().min(1, "Informe a senha."),
+  client: z.enum(["web", "mobile"]).optional(),
 });
 
 export type LoginUserInput = z.infer<typeof loginUserSchema>;
 
 export const googleLoginSchema = z.object({
   idToken: z.string().min(1, "Token do Google é obrigatório.").max(12000, "Token do Google inválido."),
+  client: z.enum(["web", "mobile"]).optional(),
 }).strict();
 
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
@@ -58,6 +60,8 @@ export interface UserResponse {
 export interface AuthResponse {
   user: UserResponse;
   token: string;
+  refreshToken?: string;
+  sessionId?: string;
 }
 
 export const forgotPasswordSchema = z.object({
@@ -65,6 +69,12 @@ export const forgotPasswordSchema = z.object({
 });
 
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const refreshSessionSchema = z.object({
+  refreshToken: z.string().min(64).max(128),
+}).strict();
+
+export type RefreshSessionInput = z.infer<typeof refreshSessionSchema>;
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(1, "Token de redefinição é obrigatório."),
