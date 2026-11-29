@@ -68,6 +68,7 @@ app.post("/api/widgets/voice-categories", rateLimit({
 }));
 
 app.use("/api/auth/login", authLimiter);
+app.use("/api/auth/google", authLimiter);
 app.use("/api/users/register", authLimiter);
 app.use("/api/users/verify-email", authLimiter);
 app.use("/api/users/resend-verification", resendLimiter);

@@ -67,6 +67,13 @@ export function errorMiddleware(
     }
   }
 
-  console.error(err);
+  const safeError = err instanceof Error ? err : undefined;
+  const prismaCode = err instanceof Prisma.PrismaClientKnownRequestError ? err.code : undefined;
+  console.error("[HTTP_ERROR] Falha não tratada.", {
+    method: req.method,
+    route: req.route?.path ? `${req.baseUrl}${req.route.path}` : req.path,
+    errorType: safeError?.name ?? typeof err,
+    ...(prismaCode ? { prismaCode } : {}),
+  });
   res.status(500).json({ message: "Erro interno do servidor." });
 }
