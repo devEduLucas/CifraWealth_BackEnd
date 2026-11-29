@@ -18,6 +18,21 @@ jobs:
   test-and-build:
     name: Test, typecheck and build
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: cifrawealth_ci
+          MYSQL_USER: ci
+          MYSQL_PASSWORD: ci
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uci -pci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     env:
       DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/cifrawealth_ci
       JWT_SECRET: ci-only-secret-should-never-be-used-in-production-123456
@@ -35,8 +50,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Apply database migrations
+        run: npm run prisma:migrate
+
       - name: Run unit and contract tests
         run: npm test
+
+      - name: Run MySQL integration tests
+        run: npm run test:integration
 
       - name: Typecheck source
         run: npm run typecheck
