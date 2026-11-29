@@ -174,6 +174,7 @@ export async function sendVerificationEmail(email: string, token: string): Promi
       paragraphs: [
         "Olá! Falta confirmar este endereço de e-mail para concluir seu cadastro na CifraWealth.",
         "Ao abrir o link, informe a senha que você acabou de criar no cadastro. Depois da confirmação, você poderá entrar na sua conta.",
+        "Se o CifraWealth estiver instalado neste aparelho e os links do aplicativo estiverem habilitados, a confirmação abrirá diretamente no app. Caso contrário, você poderá concluir pelo site.",
       ],
       actionLabel: "Confirmar e-mail",
       actionUrl: verificationUrl,
@@ -202,6 +203,7 @@ export async function sendPasswordResetEmail(email: string, token: string): Prom
       paragraphs: [
         "Olá! Recebemos uma solicitação para criar uma nova senha para sua conta na CifraWealth.",
         "Abra o link abaixo e escolha sua nova senha. Seus registros continuam na mesma conta.",
+        "Se o CifraWealth estiver instalado neste aparelho e os links do aplicativo estiverem habilitados, a redefinição abrirá diretamente no app. Caso contrário, você poderá continuar pelo site.",
       ],
       actionLabel: "Criar nova senha",
       actionUrl: resetUrl,

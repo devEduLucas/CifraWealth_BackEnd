@@ -42,6 +42,38 @@ export const userRepository = {
     return prisma.usuarios.findUnique({ where: { email } });
   },
 
+  // Login não precisa carregar foto/capa (MEDIUMTEXT) para validar credenciais
+  // nem devolver o usuário ao mobile.
+  findForLogin(email: string) {
+    return prisma.usuarios.findUnique({
+      where: { email },
+      select: {
+        id_usuario: true,
+        nome: true,
+        sobrenome: true,
+        email: true,
+        senha: true,
+        google_id: true,
+        email_verificado: true,
+      },
+    });
+  },
+
+  // O middleware JWT precisa somente dos campos usados na versão da sessão.
+  // Evita transferir foto_perfil/capa_perfil em cada requisição autenticada.
+  findForSessionValidation(userId: number) {
+    return prisma.usuarios.findUnique({
+      where: { id_usuario: userId },
+      select: {
+        id_usuario: true,
+        email: true,
+        senha: true,
+        google_id: true,
+        email_verificado: true,
+      },
+    });
+  },
+
   findById(userId: number): Promise<usuarios | null> {
     return prisma.usuarios.findUnique({ where: { id_usuario: userId } });
   },
@@ -116,4 +148,3 @@ export const userRepository = {
     });
   },
 };
-

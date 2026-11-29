@@ -1,4 +1,5 @@
 import { OAuth2Client } from "google-auth-library";
+import { performance } from "node:perf_hooks";
 import { userRepository } from "../repositories/user.repository.js";
 import { toUserResponse } from "./user.service.js";
 import { AppError } from "../utils/AppError.js";
@@ -18,27 +19,53 @@ function splitFullName(fullName: string): { nome: string; sobrenome: string | nu
   return { nome: nome ?? fullName.trim(), sobrenome };
 }
 
+function logSlowLogin(startedAt: number, lookupMs: number, passwordCheckMs: number): void {
+  const totalMs = performance.now() - startedAt;
+  if (totalMs < env.SLOW_REQUEST_MS) return;
+
+  console.warn("[AUTH_PERF] Login acima do limite esperado.", {
+    lookupMs: Math.round(lookupMs),
+    passwordCheckMs: Math.round(passwordCheckMs),
+    totalMs: Math.round(totalMs),
+  });
+}
+
 export const authService = {
   async login(input: LoginUserInput): Promise<AuthResponse> {
-    const user = await userRepository.findByEmail(input.email);
+    const startedAt = performance.now();
+    const lookupStartedAt = performance.now();
+    const user = await userRepository.findForLogin(input.email);
+    const lookupMs = performance.now() - lookupStartedAt;
 
     if (!user || !user.senha) {
+      logSlowLogin(startedAt, lookupMs, 0);
       throw new AppError("E-mail ou senha inválidos.", 401);
     }
 
+    const passwordStartedAt = performance.now();
     const passwordMatches = await comparePassword(input.password, user.senha);
+    const passwordCheckMs = performance.now() - passwordStartedAt;
 
     if (!passwordMatches) {
+      logSlowLogin(startedAt, lookupMs, passwordCheckMs);
       throw new AppError("E-mail ou senha inválidos.", 401);
     }
 
     if (user.email_verificado !== true) {
+      logSlowLogin(startedAt, lookupMs, passwordCheckMs);
       throw new AppError("Confirme seu e-mail pelo link enviado à sua caixa de entrada antes de entrar.", 403);
     }
 
-    await userRepository.updateLastLogin(user.id_usuario);
-
     const token = signToken({ userId: user.id_usuario, credentialVersion: sessionVersion(user) });
+    logSlowLogin(startedAt, lookupMs, passwordCheckMs);
+
+    // ultimo_login é informativo; não deve manter o usuário esperando por uma
+    // escrita adicional depois que a autenticação já foi validada.
+    void userRepository.updateLastLogin(user.id_usuario).catch((error: unknown) => {
+      console.error("[AUTH] Não foi possível atualizar ultimo_login.", {
+        reason: error instanceof Error ? error.name : "UNKNOWN",
+      });
+    });
 
     return { user: toUserResponse(user), token };
   },

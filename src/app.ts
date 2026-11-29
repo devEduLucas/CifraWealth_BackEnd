@@ -8,6 +8,7 @@ import { notFoundMiddleware } from "./middlewares/notFound.middleware.js";
 import { router } from "./routes/index.js";
 import { env } from "./config/env.js";
 import { mcpOAuthService } from "./services/mcp.service.js";
+import { requestTimingMiddleware } from "./middlewares/requestTiming.middleware.js";
 
 export const app = express();
 app.set("trust proxy", env.TRUST_PROXY);
@@ -18,6 +19,7 @@ app.use(
   })
 );
 app.use(cors(corsOptions));
+app.use("/api", requestTimingMiddleware(env.SLOW_REQUEST_MS));
 app.use(express.json({ limit: "3mb" }));
 app.use(express.urlencoded({ extended: true, limit: "3mb" }));
 

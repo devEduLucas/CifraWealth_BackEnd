@@ -61,6 +61,8 @@ model transacoes {
   @@index([id_categoria], map: "idx_transacoes_categoria")
   @@index([data_transacao], map: "idx_transacoes_data")
   @@index([id_usuario], map: "idx_transacoes_usuario")
+  @@index([id_usuario, data_transacao, id_transacao], map: "idx_transacoes_usuario_data_id")
+  @@index([id_usuario, status, data_transacao], map: "idx_transacoes_usuario_status_data")
   @@unique([id_usuario, import_fingerprint], map: "uq_transacao_import_fingerprint")
   @@unique([id_usuario, quick_request_id], map: "uq_transacao_quick_request")
 }
