@@ -443,6 +443,12 @@ export const mcpOAuthService = {
   },
 };
 
+type McpCategory = {
+  id_categoria: number;
+  nome: string;
+  tipo: "receita" | "despesa";
+};
+
 function formatBrl(value: number): string {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 }
@@ -750,7 +756,7 @@ export const mcpServerService = {
             throw new AppError(parsed.error.issues.map((issue) => issue.message).join(" "), 400);
           }
 
-          let category = await categoryRepository.findByNameAndType(
+          let category: McpCategory | null = await categoryRepository.findByNameAndType(
             session.id_usuario,
             parsed.data.nome,
             parsed.data.tipo,
@@ -772,6 +778,10 @@ export const mcpServerService = {
               if (!category) throw error;
               alreadyExists = true;
             }
+          }
+
+          if (!category) {
+            throw new AppError("Não foi possível confirmar a categoria criada.", 500);
           }
 
           const categoryResult = {
