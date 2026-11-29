@@ -39,8 +39,8 @@ export const loginUserSchema = z.object({
 export type LoginUserInput = z.infer<typeof loginUserSchema>;
 
 export const googleLoginSchema = z.object({
-  idToken: z.string().min(1, "Token do Google é obrigatório."),
-});
+  idToken: z.string().min(1, "Token do Google é obrigatório.").max(12000, "Token do Google inválido."),
+}).strict();
 
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
 

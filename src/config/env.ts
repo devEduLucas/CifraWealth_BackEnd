@@ -18,7 +18,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatória."),
   SLOW_REQUEST_MS: z.coerce.number().int().min(50).max(60_000).default(500),
   SLOW_QUERY_MS: z.coerce.number().int().min(50).max(60_000).default(250),
-  JWT_SECRET: z.string().min(1, "JWT_SECRET é obrigatória."),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET deve ter pelo menos 32 caracteres aleatórios."),
   EMAIL_VERIFICATION_SECRET: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().min(32, "EMAIL_VERIFICATION_SECRET deve ter pelo menos 32 caracteres.").optional()
@@ -27,6 +27,7 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().min(1, "CORS_ORIGIN é obrigatória."),
   TRUST_PROXY: trustProxySchema,
   GOOGLE_CLIENT_ID: optionalEnvString,
+  GOOGLE_VERIFY_TIMEOUT_MS: z.coerce.number().int().min(250).max(30_000).default(5_000),
   FRONTEND_URL: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().url().optional()

@@ -11,7 +11,9 @@ import { createPasswordResetToken, matchesPasswordResetToken, readPasswordResetT
 import { isEmailDeliveryConfigured, sendPasswordResetEmail } from "./email.service.js";
 import type { AuthResponse, ForgotPasswordInput, GoogleLoginInput, LoginUserInput, ResetPasswordInput } from "../types/user.types.js";
 
-const googleClient = new OAuth2Client();
+const googleClient = new OAuth2Client({
+  transporterOptions: { timeout: env.GOOGLE_VERIFY_TIMEOUT_MS },
+});
 
 function splitFullName(fullName: string): { nome: string; sobrenome: string | null } {
   const [nome, ...rest] = fullName.trim().split(/\s+/);
@@ -71,53 +73,84 @@ export const authService = {
   },
 
   async google(input: GoogleLoginInput): Promise<AuthResponse> {
-    if (googleAudiences.length === 0) {
-      throw new AppError("Login com Google não está configurado.", 503);
-    }
+    const startedAt = performance.now();
+    const stages: Record<string, number> = {};
+    let outcome = "error";
+    const measure = async <T>(stage: string, operation: () => Promise<T>): Promise<T> => {
+      const stageStartedAt = performance.now();
+      try {
+        return await operation();
+      } finally {
+        stages[stage] = performance.now() - stageStartedAt;
+      }
+    };
 
-    let ticket;
     try {
-      ticket = await googleClient.verifyIdToken({
-        idToken: input.idToken,
-        audience: googleAudiences,
+      if (googleAudiences.length === 0) {
+        throw new AppError("Login com Google não está configurado.", 503);
+      }
+
+      let ticket;
+      try {
+        ticket = await measure("googleVerification", () => googleClient.verifyIdToken({
+          idToken: input.idToken,
+          audience: googleAudiences,
+        }));
+      } catch {
+        throw new AppError("Token do Google inválido ou expirado.", 401);
+      }
+
+      const payload = ticket.getPayload();
+
+      if (!payload?.email || payload.email_verified !== true) {
+        throw new AppError("O Google precisa confirmar que este e-mail é seu para continuar.", 401);
+      }
+
+      const googleId = payload.sub;
+      let user = await measure("googleIdLookup", () => userRepository.findByGoogleId(googleId));
+
+      if (!user) {
+        const existingByEmail = await measure("emailLookup", () => userRepository.findByEmail(payload.email!));
+
+        if (existingByEmail) {
+          // If the account was not yet verified, wipe any pre-existing unverified password to prevent account takeover
+          const isUnverified = existingByEmail.email_verificado !== true;
+          user = await measure("linkAccount", () => userRepository.linkGoogleId(existingByEmail.id_usuario, googleId, isUnverified));
+        } else {
+          const { nome, sobrenome } = splitFullName(payload.name ?? payload.email);
+          user = await measure("createAccount", () => userRepository.createWithGoogle({
+            nome,
+            sobrenome,
+            email: payload.email!,
+            google_id: googleId,
+            foto_perfil: payload.picture ?? null,
+          }));
+        }
+      }
+
+      // ultimo_login é informativo e não deve atrasar a resposta de autenticação.
+      void userRepository.updateLastLogin(user.id_usuario).catch((error: unknown) => {
+        console.error("[AUTH] Falha ao atualizar ultimo_login após login Google.", {
+          reason: error instanceof Error ? error.name : "UNKNOWN",
+        });
       });
-    } catch {
-      throw new AppError("Token do Google inválido ou expirado.", 401);
-    }
 
-    const payload = ticket.getPayload();
+      const tokenStartedAt = performance.now();
+      const token = signToken({ userId: user.id_usuario, credentialVersion: sessionVersion(user) });
+      stages.tokenSigning = performance.now() - tokenStartedAt;
 
-    if (!payload?.email || payload.email_verified !== true) {
-      throw new AppError("O Google precisa confirmar que este e-mail é seu para continuar.", 401);
-    }
-
-    const googleId = payload.sub;
-    let user = await userRepository.findByGoogleId(googleId);
-
-    if (!user) {
-      const existingByEmail = await userRepository.findByEmail(payload.email);
-
-      if (existingByEmail) {
-        // If the account was not yet verified, wipe any pre-existing unverified password to prevent account takeover
-        const isUnverified = existingByEmail.email_verificado !== true;
-        user = await userRepository.linkGoogleId(existingByEmail.id_usuario, googleId, isUnverified);
-      } else {
-        const { nome, sobrenome } = splitFullName(payload.name ?? payload.email);
-        user = await userRepository.createWithGoogle({
-          nome,
-          sobrenome,
-          email: payload.email,
-          google_id: googleId,
-          foto_perfil: payload.picture ?? null,
+      outcome = "success";
+      return { user: toUserResponse(user), token };
+    } finally {
+      const totalMs = performance.now() - startedAt;
+      if (totalMs >= env.SLOW_REQUEST_MS) {
+        console.warn("[AUTH_PERF] Login Google lento.", {
+          outcome,
+          stagesMs: Object.fromEntries(Object.entries(stages).map(([stage, duration]) => [stage, Math.round(duration)])),
+          totalMs: Math.round(totalMs),
         });
       }
     }
-
-    await userRepository.updateLastLogin(user.id_usuario);
-
-    const token = signToken({ userId: user.id_usuario, credentialVersion: sessionVersion(user) });
-
-    return { user: toUserResponse(user), token };
   },
 
   async forgotPassword(input: ForgotPasswordInput): Promise<{ message: string }> {
