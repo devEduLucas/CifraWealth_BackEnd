@@ -31,7 +31,7 @@ type TestTool = {
     openWorldHint?: boolean;
   };
   inputSchema: TestJsonSchema;
-  outputSchema?: TestJsonSchema;
+  outputSchema: TestJsonSchema;
 };
 
 const tools = () => mcpServerService.tools();
