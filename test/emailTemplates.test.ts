@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 process.env.DOTENV_CONFIG_PATH = fileURLToPath(new URL('./fixtures/not-used-email-test.env', import.meta.url));
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = 'mysql://test:test@127.0.0.1:3306/not_used';
-process.env.JWT_SECRET = 'email-template-test-only';
+process.env.JWT_SECRET = 'email-template-test-only-secret-with-at-least-32-characters';
 process.env.CORS_ORIGIN = 'https://cifra.example.test';
 process.env.FRONTEND_URL = 'https://cifra.example.test/';
 process.env.EMAIL_VERIFICATION_SECRET = 'email-template-test-secret-with-32-characters';
