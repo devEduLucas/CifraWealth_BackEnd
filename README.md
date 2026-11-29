@@ -2,6 +2,12 @@
 
 API Express 5, TypeScript, Prisma e MySQL. A estrutura separa rotas, controllers, validações, serviços e repositórios. Autenticação JWT protege transações, metas, categorias e relatórios.
 
+## Documentação e validação final
+
+[CifraWealth — Documentação do projeto](docs/CifraWealth_Documentacao.docx) reúne escopo, requisitos, regras de negócio, planejamento, arquitetura e a matriz de implementação/validação na seção 19. A versão 1.2 foi revisada com o frontend e o backend atualizados em 29/11/2026, incluindo o contexto da API compartilhada com mobile, widgets, importação manual de extratos e MCP.
+
+O documento distingue comportamento implementado de requisito homologado. Permanecem pendentes o timeout web de 30 minutos, a complementação de backup/rastreabilidade financeira e evidências para as metas de desempenho, disponibilidade e compatibilidade. Roteiros de carga, logs operacionais e sessões mobile não comprovam esses requisitos por si sós. A mudança documental não acrescenta migrações ou altera os contratos da API.
+
 ## Consultas de histórico para o site
 
 As consultas anteriores `GET /api/transactions` e `GET /api/categories` continuam retornando arrays, inclusive os filtros e a paginação já usados pelo app.
@@ -42,7 +48,8 @@ O comando `npm run demo:seed -- --api https://seu-backend/api` mostra o plano se
 - POST /api/auth/forgot-password recebe email. Para contas ausentes ou exclusivas do Google, a resposta é genérica. Contas com senha recebem um link de recuperação com validade de uma hora quando o provedor está configurado.
 - POST /api/auth/reset-password recebe token e password. A atualização condicional permite usar o link uma única vez, inclusive em requisições simultâneas. A senha segue os limites de 8 caracteres e 72 bytes.
 - Recuperação limita solicitações a 10 por hora por IP; redefinição permite até 30 tentativas por 15 minutos por IP.
-- Sessões são vinculadas por HMAC às credenciais atuais. Trocar a senha invalida os tokens anteriores imediatamente, sem alteração de schema. Ao atualizar uma instalação anterior a essa proteção, os usuários precisam entrar novamente uma vez.
+- Sessões são vinculadas por HMAC às credenciais atuais. Trocar a senha invalida os tokens anteriores. O login web emite o JWT configurado em `JWT_EXPIRES_IN`; o padrão do código atual é `15d`, sujeito à configuração do ambiente.
+- Clientes que enviam `client: "mobile"` no login recebem sessão com access token de 15 minutos e refresh token com limite de inatividade de 30 dias e absoluto de 180 dias. `/api/auth/refresh` renova e `/api/auth/logout` revoga a sessão. Esse fluxo usa `auth_sessions` e a migração `20261129193000_mobile_auth_sessions`; não equivale ao timeout web de 30 minutos descrito nos requisitos.
 
 Reinicie o backend após alterar o .env. Em produção, use as URLs HTTPS do ambiente em CORS_ORIGIN/FRONTEND_URL e configure o frontend com a URL pública desta API.
 
