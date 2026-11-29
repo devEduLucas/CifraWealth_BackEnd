@@ -17,6 +17,26 @@ test('sessões são vinculadas às credenciais sem colocar a senha no token', ()
   assert.equal('senha' in (jwt.decode(token) as object), false);
 });
 
+test('token mobile é vinculado a uma sessão e usa validade curta', () => {
+  const sessionId = 'c2ce6f1b-3c96-49e7-96a7-5c1da9db3b4f';
+  const token = signToken({
+    userId: user.id_usuario,
+    credentialVersion: sessionVersion(user),
+    sessionId,
+  }, '15m');
+  const claims = verifyToken(token);
+  const decoded = jwt.decode(token) as jwt.JwtPayload;
+
+  assert.equal(claims.sessionId, sessionId);
+  assert.equal((decoded.exp ?? 0) - (decoded.iat ?? 0), 15 * 60);
+  assert.throws(() => verifyToken(jwt.sign({
+    userId: user.id_usuario,
+    credentialVersion: sessionVersion(user),
+    sessionId: 'not-a-uuid',
+    purpose: 'access',
+  }, env.JWT_SECRET, { algorithm: 'HS256' })));
+});
+
 test('tokens de recuperação não autenticam sessões e tokens de acesso não redefinem senha', () => {
   const access = signToken({ userId: user.id_usuario, credentialVersion: sessionVersion(user) });
   const reset = createPasswordResetToken(user);
