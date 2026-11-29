@@ -94,9 +94,9 @@ test("category creation is additive, idempotent, and requires user confirmation"
   assert.equal(item.annotations.openWorldHint, false);
   assert.equal(item.inputSchema.additionalProperties, false);
   assert.deepEqual(item.inputSchema.required, ["nome", "tipo"]);
-  assert.equal(item.inputSchema.properties.nome.type, "string");
-  assert.equal(item.inputSchema.properties.nome.maxLength, 50);
-  assert.deepEqual(item.inputSchema.properties.tipo.enum, ["receita", "despesa"]);
+  assert.equal(item.inputSchema.properties.nome!.type, "string");
+  assert.equal(item.inputSchema.properties.nome!.maxLength, 50);
+  assert.deepEqual(item.inputSchema.properties.tipo!.enum, ["receita", "despesa"]);
   assert.match(item.description, /confirmação explícita/i);
 });
 
@@ -108,21 +108,21 @@ test("transaction creation is financial, validated and requires explicit confirm
   assert.equal(item.annotations.openWorldHint, false);
   assert.equal(item.inputSchema.additionalProperties, false);
   assert.deepEqual(item.inputSchema.required, ["tipo", "valor", "descricao", "id_categoria"]);
-  assert.equal(item.inputSchema.properties.valor.type, "number");
-  assert.equal(item.inputSchema.properties.valor.exclusiveMinimum, 0);
-  assert.equal(item.inputSchema.properties.valor.maximum, 99999999.99);
+  assert.equal(item.inputSchema.properties.valor!.type, "number");
+  assert.equal(item.inputSchema.properties.valor!.exclusiveMinimum, 0);
+  assert.equal(item.inputSchema.properties.valor!.maximum, 99999999.99);
   assert.match(item.description, /confirmação explícita/i);
 });
 
 test("transaction queries enforce pagination, date filters and bounded response fields", () => {
   const item = tool("list_transactions");
   assert.equal(item.inputSchema.additionalProperties, false);
-  assert.equal(item.inputSchema.properties.limit.maximum, 50);
-  assert.equal(item.inputSchema.properties.page.minimum, 1);
-  assert.deepEqual(item.inputSchema.properties.status.enum, ["confirmada", "pendente"]);
-  assert.equal(item.outputSchema.properties.transactions.type, "array");
+  assert.equal(item.inputSchema.properties.limit!.maximum, 50);
+  assert.equal(item.inputSchema.properties.page!.minimum, 1);
+  assert.deepEqual(item.inputSchema.properties.status!.enum, ["confirmada", "pendente"]);
+  assert.equal(item.outputSchema.properties.transactions!.type, "array");
   assert.deepEqual(
-    item.outputSchema.properties.transactions.items.required,
+    item.outputSchema.properties.transactions!.items!.required,
     ["id_transacao", "id_categoria", "categoria", "tipo", "valor", "descricao", "data_transacao", "status"],
   );
 });
@@ -131,10 +131,10 @@ test("financial summary is limited to a date range and does not expose transacti
   const item = tool("get_financial_summary");
   assert.equal(item.inputSchema.additionalProperties, false);
   assert.deepEqual(Object.keys(item.inputSchema.properties).sort(), ["data_fim", "data_inicio"]);
-  assert.ok(item.outputSchema.properties.total_receitas);
-  assert.ok(item.outputSchema.properties.total_despesas);
-  assert.ok(item.outputSchema.properties.saldo);
-  assert.ok(item.outputSchema.properties.por_categoria);
+  assert.ok(item.outputSchema.properties.total_receitas!);
+  assert.ok(item.outputSchema.properties.total_despesas!);
+  assert.ok(item.outputSchema.properties.saldo!);
+  assert.ok(item.outputSchema.properties.por_categoria!);
   assert.equal("transactions" in item.outputSchema.properties, false);
 });
 
