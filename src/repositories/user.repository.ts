@@ -108,13 +108,20 @@ export const userRepository = {
   },
 
   linkGoogleId(userId: number, googleId: string, resetPassword = false): Promise<usuarios> {
-    return prisma.usuarios.update({
-      where: { id_usuario: userId },
-      data: {
-        google_id: googleId,
-        email_verificado: true,
-        ...(resetPassword ? { senha: null } : {}),
-      },
+    return prisma.$transaction(async (tx) => {
+      const user = await tx.usuarios.update({
+        where: { id_usuario: userId },
+        data: {
+          google_id: googleId,
+          email_verificado: true,
+          ...(resetPassword ? { senha: null } : {}),
+        },
+      });
+      await tx.mcp_oauth_sessions.updateMany({
+        where: { id_usuario: userId, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+      return user;
     });
   },
 
@@ -165,9 +172,18 @@ export const userRepository = {
   },
 
   updatePasswordIfCurrent(current: usuarios, passwordHash: string) {
-    return prisma.usuarios.updateMany({
-      where: { id_usuario: current.id_usuario, senha: current.senha, email: current.email, google_id: current.google_id },
-      data: { senha: passwordHash, email_verificado: true },
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.usuarios.updateMany({
+        where: { id_usuario: current.id_usuario, senha: current.senha, email: current.email, google_id: current.google_id },
+        data: { senha: passwordHash, email_verificado: true },
+      });
+      if (updated.count === 1) {
+        await tx.mcp_oauth_sessions.updateMany({
+          where: { id_usuario: current.id_usuario, revoked_at: null },
+          data: { revoked_at: new Date() },
+        });
+      }
+      return updated;
     });
   },
 };

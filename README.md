@@ -110,6 +110,14 @@ A migração `20261023120000_profile_avatar` amplia `foto_perfil` e adiciona `ca
 Referência da validação Google: [verificação de ID tokens no servidor](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
 
 
+## Gemini Connected App por MCP
+
+O backend expõe um servidor MCP em `/api/mcp` com OAuth Authorization Code + PKCE e registro dinâmico de clientes. A lista publicada nesta versão contém cinco ferramentas estáticas: consultar categorias, criar categoria, registrar transação, consultar transações filtradas e obter resumo financeiro. As operações de criação exigem confirmação explícita; todas as consultas são limitadas à conta autorizada. A integração não permite transferências, edição/exclusão de dados nem acesso a contas bancárias externas.
+
+Consulte [o guia de publicação do CifraWealth como Connected App MCP](docs/gemini-connected-app-mcp.md) para configurar o Google Connected Console, verificar o domínio, configurar OAuth, sincronizar as ferramentas, criar contas de homologação e solicitar revisão. A variável `GOOGLE_CONNECTED_APP_VERIFICATION_TOKEN` só deve receber o token real gerado no Console; nunca use valor inventado ou o inclua no Git.
+
+A CI executa a suíte de contrato MCP em `npm test` e a suíte específica de integração MCP em MySQL local em `npm run test:mcp:integration`. A suíte de integração geral do projeto continua disponível separadamente em `npm run test:integration`. O teste MCP cria contas temporárias próprias, verifica isolamento entre contas, criação e duplicidade de categorias, idempotência de transações, resumo financeiro e revogação de sessões após mudança de credenciais.
+
 ## Voz pelo widget Android
 
 A API oferece endpoints com a sessão restrita do widget para consultar categorias e criar uma movimentação após a confirmação explícita do usuário. O fluxo nativo prefere reconhecimento offline no dispositivo quando disponível; o áudio e a transcrição não são enviados ao backend. Consulte [docs/android-voice-widget.md](docs/android-voice-widget.md).

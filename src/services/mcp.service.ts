@@ -4,7 +4,12 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { env } from "../config/env.js";
 import { categoryRepository } from "../repositories/category.repository.js";
+import { categoryService } from "./category.service.js";
+import { dashboardService } from "./dashboard.service.js";
 import { transactionService } from "./transaction.service.js";
+import { createCategorySchema } from "../types/category.types.js";
+import { dashboardQuerySchema } from "../types/dashboard.types.js";
+import { listTransactionsQuerySchema } from "../types/transaction.types.js";
 import { todayDateOnly } from "../utils/formatDate.js";
 import { AppError } from "../utils/AppError.js";
 import { moneySchema, dateOnlySchema } from "../utils/validationSchemas.js";
@@ -222,7 +227,13 @@ export const mcpOAuthService = {
     return {
       id: flow.id,
       client_name: flow.client.client_name,
-      permissions: ["Consultar suas categorias", "Criar receitas e despesas após sua confirmação"],
+      permissions: [
+        "Consultar suas categorias",
+        "Criar categorias após sua confirmação",
+        "Registrar receitas e despesas após sua confirmação",
+        "Consultar transações quando você solicitar",
+        "Consultar resumo financeiro do período solicitado",
+      ],
       expires_at: flow.expires_at.toISOString(),
     };
   },
@@ -432,37 +443,220 @@ export const mcpOAuthService = {
   },
 };
 
+type McpCategory = {
+  id_categoria: number;
+  nome: string;
+  tipo: "receita" | "despesa";
+};
+
+function formatBrl(value: number): string {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+}
+
+function toolResult(id: unknown, text: string, structuredContent: unknown) {
+  return {
+    status: 200,
+    body: jsonRpcResult(id, {
+      content: [{ type: "text", text }],
+      structuredContent,
+      isError: false,
+    }),
+  };
+}
+
+function toolErrorResult(id: unknown, error: unknown) {
+  const message = error instanceof AppError
+    ? error.message
+    : "Não foi possível concluir a solicitação.";
+  return {
+    status: 200,
+    body: jsonRpcResult(id, {
+      content: [{ type: "text", text: message }],
+      isError: true,
+    }),
+  };
+}
+
 const MCP_TOOLS = [
   {
     name: "list_transaction_categories",
-    title: "Listar categorias do CifraWealth",
-    description: "Lista apenas as categorias de receita e despesa da conta CifraWealth que o usuário autorizou. Use para identificar a categoria correta antes de criar uma movimentação. Não retorna saldos, histórico ou dados de outras contas.",
+    title: "Consultar categorias do CifraWealth",
+    description: "Consulta os nomes, identificadores e tipos das categorias da conta CifraWealth conectada. Use antes de criar ou classificar uma movimentação. Não retorna transações, saldo ou dados de outras contas.",
     inputSchema: {
       type: "object",
       properties: {
-        tipo: { type: "string", enum: ["receita", "despesa"], description: "Opcional: filtra por receita ou despesa." },
+        tipo: { type: "string", enum: ["receita", "despesa"], description: "Opcional: filtra as categorias por receita ou despesa." },
       },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        categories: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id_categoria: { type: "integer" },
+              nome: { type: "string" },
+              tipo: { type: "string", enum: ["receita", "despesa"] },
+            },
+            required: ["id_categoria", "nome", "tipo"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["categories"],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
-    name: "create_transaction",
-    title: "Registrar movimentação no CifraWealth",
-    description: "Registra uma receita ou despesa na conta CifraWealth conectada. Chame somente quando o usuário pedir explicitamente para registrar a movimentação. Nunca invente valor, descrição, tipo, categoria ou data. Liste as categorias do usuário para selecionar uma categoria correspondente. Se qualquer dado estiver faltando ou ambíguo, pergunte antes de chamar. A ferramenta cria um registro e não pode editar ou excluir movimentações. O Gemini deve solicitar confirmação explícita do usuário antes de executar esta ação.",
+    name: "create_category",
+    title: "Criar categoria no CifraWealth",
+    description: "Cria uma categoria pessoal de receita ou despesa na conta conectada. Use somente quando o usuário pedir explicitamente para criar uma categoria. Nunca invente o nome ou o tipo; se algum deles estiver ausente ou ambíguo, pergunte antes. A conexão com o CifraWealth não é autorização automática para criar categorias: solicite confirmação explícita antes de chamar esta ferramenta. Se a categoria com o mesmo nome e tipo já existir, ela será retornada sem criar uma duplicata.",
     inputSchema: {
       type: "object",
       properties: {
-        tipo: { type: "string", enum: ["receita", "despesa"], description: "Tipo de movimentação." },
-        valor: { type: "number", exclusiveMinimum: 0, maximum: 99999999.99, description: "Valor em reais, com no máximo duas casas decimais." },
-        descricao: { type: "string", minLength: 1, maxLength: 200, description: "Descrição da movimentação." },
-        id_categoria: { type: "integer", minimum: 1, description: "ID de uma categoria do usuário retornada pela ferramenta list_transaction_categories." },
-        data_transacao: { type: "string", format: "date", description: "Data no formato AAAA-MM-DD. Se omitida, será usada a data atual de São Paulo." },
+        nome: { type: "string", minLength: 1, maxLength: 50, description: "Nome escolhido pelo usuário para a categoria, com até 50 caracteres." },
+        tipo: { type: "string", enum: ["receita", "despesa"], description: "Indica se a categoria classifica receitas ou despesas." },
+      },
+      required: ["nome", "tipo"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        category: {
+          type: "object",
+          properties: {
+            id_categoria: { type: "integer" },
+            nome: { type: "string" },
+            tipo: { type: "string", enum: ["receita", "despesa"] },
+          },
+          required: ["id_categoria", "nome", "tipo"],
+          additionalProperties: false,
+        },
+        already_exists: { type: "boolean" },
+      },
+      required: ["category", "already_exists"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "create_transaction",
+    title: "Registrar receita ou despesa no CifraWealth",
+    description: "Registra uma receita ou despesa na conta CifraWealth conectada. Chame somente quando o usuário pedir explicitamente para registrar a movimentação. Nunca invente valor, descrição, tipo, categoria ou data. Consulte as categorias do usuário e use uma categoria compatível. Se qualquer dado estiver faltando ou ambíguo, pergunte antes de chamar. Solicite confirmação explícita do usuário para cada lançamento; conectar o CifraWealth não autoriza lançamentos futuros automaticamente. A ferramenta não edita nem exclui transações.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tipo: { type: "string", enum: ["receita", "despesa"], description: "Tipo da movimentação." },
+        valor: { type: "number", exclusiveMinimum: 0, maximum: 99999999.99, description: "Valor em reais, positivo, com no máximo duas casas decimais." },
+        descricao: { type: "string", minLength: 1, maxLength: 200, description: "Descrição informada pelo usuário." },
+        id_categoria: { type: "integer", minimum: 1, description: "Identificador de uma categoria do próprio usuário retornada por list_transaction_categories." },
+        data_transacao: { type: "string", format: "date", description: "Data no formato AAAA-MM-DD. Se omitida, o servidor usa a data atual de São Paulo." },
       },
       required: ["tipo", "valor", "descricao", "id_categoria"],
       additionalProperties: false,
     },
+    outputSchema: {
+      type: "object",
+      properties: {
+        success: { type: "boolean" },
+        message: { type: "string" },
+      },
+      required: ["success", "message"],
+      additionalProperties: false,
+    },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "list_transactions",
+    title: "Consultar transações do CifraWealth",
+    description: "Consulta as transações da conta conectada, com filtros opcionais por tipo, categoria, situação e período. Retorna apenas identificador, tipo, valor, descrição, data, situação e nome da categoria. Cada chamada retorna no máximo 50 itens; use a paginação para continuar. Só consulte dados quando o usuário pedir, não amplie o período por conta própria e nunca tente acessar outra conta.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tipo: { type: "string", enum: ["receita", "despesa"], description: "Opcional: filtra receita ou despesa." },
+        id_categoria: { type: "integer", minimum: 1, description: "Opcional: ID de categoria pertencente ao usuário." },
+        data_inicio: { type: "string", format: "date", description: "Opcional: início do período inclusivo, no formato AAAA-MM-DD." },
+        data_fim: { type: "string", format: "date", description: "Opcional: fim do período inclusivo, no formato AAAA-MM-DD." },
+        status: { type: "string", enum: ["confirmada", "pendente"], description: "Opcional: filtra movimentações confirmadas ou pendentes." },
+        limit: { type: "integer", minimum: 1, maximum: 50, default: 20, description: "Quantidade de registros por página; padrão 20 e máximo 50." },
+        page: { type: "integer", minimum: 1, maximum: 10000, default: 1, description: "Página dos resultados; começa em 1." },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        transactions: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id_transacao: { type: "integer" },
+              id_categoria: { type: "integer" },
+              categoria: { type: "string" },
+              tipo: { type: "string", enum: ["receita", "despesa"] },
+              valor: { type: "number" },
+              descricao: { type: "string" },
+              data_transacao: { type: "string", format: "date" },
+              status: { type: "string", enum: ["confirmada", "pendente"] },
+            },
+            required: ["id_transacao", "id_categoria", "categoria", "tipo", "valor", "descricao", "data_transacao", "status"],
+            additionalProperties: false,
+          },
+        },
+        page: { type: "integer" },
+        limit: { type: "integer" },
+        returned: { type: "integer" },
+      },
+      required: ["transactions", "page", "limit", "returned"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "get_financial_summary",
+    title: "Consultar resumo financeiro do CifraWealth",
+    description: "Consulta o total de receitas, despesas, saldo e totais por categoria das movimentações confirmadas da conta conectada. Se nenhum período for informado, usa o mês atual até hoje (fuso de São Paulo). Para outro período, informe as datas. Não inclui transações pendentes nem datas futuras e só deve ser chamada quando o usuário solicitar uma consulta financeira.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        data_inicio: { type: "string", format: "date", description: "Opcional: início inclusivo no formato AAAA-MM-DD. O padrão é o primeiro dia do mês atual." },
+        data_fim: { type: "string", format: "date", description: "Opcional: fim inclusivo no formato AAAA-MM-DD. O padrão é hoje em São Paulo." },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        data_inicio: { type: "string", format: "date" },
+        data_fim: { type: "string", format: "date" },
+        saldo: { type: "number" },
+        total_receitas: { type: "number" },
+        total_despesas: { type: "number" },
+        por_categoria: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id_categoria: { type: "integer" },
+              nome: { type: "string" },
+              tipo: { type: "string", enum: ["receita", "despesa"] },
+              total: { type: "number" },
+            },
+            required: ["id_categoria", "nome", "tipo", "total"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["data_inicio", "data_fim", "saldo", "total_receitas", "total_despesas", "por_categoria"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ] as const;
 
@@ -512,8 +706,8 @@ export const mcpServerService = {
         body: jsonRpcResult(id, {
           protocolVersion: supported.has(requested) ? requested : "2025-11-25",
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "cifrawealth", title: "CifraWealth", version: "1.0.0" },
-          instructions: "O CifraWealth permite consultar as categorias do usuário e registrar uma receita ou despesa mediante pedido e confirmação explícitos. Não oferece acesso a saldos, histórico, edição ou exclusão de transações.",
+          serverInfo: { name: "cifrawealth", title: "CifraWealth", version: "1.1.0" },
+          instructions: "O CifraWealth permite consultar categorias, criar categorias, registrar receitas e despesas, consultar transações filtradas e obter resumos financeiros da conta autorizada. Todos os dados pertencem somente ao usuário autenticado. Nunca use IDs de outra conta. Para criar uma categoria ou movimentação, exija pedido explícito, confirme os dados com o usuário e aguarde a confirmação antes de chamar a ferramenta. Não trate a conexão OAuth como consentimento para lançamentos individuais. Resumos incluem somente movimentações confirmadas até hoje em São Paulo; transações pendentes não entram nos totais. Não existem ferramentas para transferir dinheiro, editar ou excluir registros, nem para acessar contas bancárias externas.",
         }),
       };
     }
@@ -531,6 +725,9 @@ export const mcpServerService = {
 
       try {
         if (toolName === "list_transaction_categories") {
+          if (Object.keys(args).some((key) => key !== "tipo")) {
+            throw new AppError("Parâmetro não reconhecido para consulta de categorias.", 400);
+          }
           const typeValue = args.tipo;
           if (typeValue !== undefined && typeValue !== "receita" && typeValue !== "despesa") {
             throw new AppError("O tipo deve ser receita ou despesa.", 400);
@@ -547,19 +744,64 @@ export const mcpServerService = {
               tipo: category.tipo,
             }));
           const text = categories.length
-            ? categories.map((category) => `${category.id_categoria}: ${category.nome} (${category.tipo})`).join("\n")
+            ? categories.map((category) => [category.id_categoria, ": ", category.nome, " (", category.tipo, ")"].join("")).join("\n")
             : "Nenhuma categoria disponível.";
-          return {
-            status: 200,
-            body: jsonRpcResult(id, {
-              content: [{ type: "text", text }],
-              structuredContent: { categories },
-              isError: false,
-            }),
+          return toolResult(id, text, { categories });
+        }
+
+        if (toolName === "create_category") {
+          if (Object.keys(args).some((key) => key !== "nome" && key !== "tipo")) {
+            throw new AppError("Informe somente o nome e o tipo da categoria.", 400);
+          }
+          const parsed = createCategorySchema.safeParse({ nome: args.nome, tipo: args.tipo });
+          if (!parsed.success) {
+            throw new AppError(parsed.error.issues.map((issue) => issue.message).join(" "), 400);
+          }
+
+          let category: McpCategory | null = await categoryRepository.findByNameAndType(
+            session.id_usuario,
+            parsed.data.nome,
+            parsed.data.tipo,
+          );
+          let alreadyExists = category !== null;
+
+          if (!category) {
+            try {
+              category = await categoryService.create(session.id_usuario, parsed.data);
+            } catch (error) {
+              const isDuplicate = (error instanceof AppError && error.statusCode === 409)
+                || (isRecord(error) && error.code === "P2002");
+              if (!isDuplicate) throw error;
+              category = await categoryRepository.findByNameAndType(
+                session.id_usuario,
+                parsed.data.nome,
+                parsed.data.tipo,
+              );
+              if (!category) throw error;
+              alreadyExists = true;
+            }
+          }
+
+          if (!category) {
+            throw new AppError("Não foi possível confirmar a categoria criada.", 500);
+          }
+
+          const categoryResult = {
+            id_categoria: category.id_categoria,
+            nome: category.nome,
+            tipo: category.tipo,
           };
+          const message = alreadyExists
+            ? "A categoria " + category.nome + " (" + category.tipo + ") já existia. Nenhuma duplicata foi criada."
+            : "Categoria " + category.nome + " criada para " + (category.tipo === "receita" ? "receitas" : "despesas") + ".";
+          return toolResult(id, message, { category: categoryResult, already_exists: alreadyExists });
         }
 
         if (toolName === "create_transaction") {
+          const allowed = new Set(["tipo", "valor", "descricao", "id_categoria", "data_transacao"]);
+          if (Object.keys(args).some((key) => !allowed.has(key))) {
+            throw new AppError("A movimentação contém um campo não reconhecido.", 400);
+          }
           const type = args.tipo;
           if (type !== "receita" && type !== "despesa") throw new AppError("Informe se a movimentação é receita ou despesa.", 400);
           const value = moneySchema.safeParse(args.valor);
@@ -581,7 +823,7 @@ export const mcpServerService = {
           if (normalizedCategory === "importacao bancaria") throw new AppError("A categoria de importação bancária não pode ser usada em lançamentos manuais.", 400);
 
           const requestId = id === undefined || id === null ? randomToken(16) : String(id);
-          const idempotencyKey = deterministicUuid(`${session.id}:${requestId}`);
+          const idempotencyKey = deterministicUuid(session.id + ":" + requestId);
           await transactionService.create(session.id_usuario, {
             id_categoria: category.id_categoria,
             valor: value.data,
@@ -590,29 +832,110 @@ export const mcpServerService = {
             data_transacao: validDate.data,
           }, idempotencyKey);
 
-          return {
-            status: 200,
-            body: jsonRpcResult(id, {
-              content: [{ type: "text", text: "Movimentação registrada no CifraWealth." }],
-              structuredContent: { message: "Movimentação registrada no CifraWealth.", success: true },
-              isError: false,
-            }),
-          };
+          return toolResult(id, "Movimentação registrada no CifraWealth.", {
+            success: true,
+            message: "Movimentação registrada no CifraWealth.",
+          });
         }
 
-        if (toolName === "notifications/initialized") {
-          return { status: 202, body: null };
+        if (toolName === "list_transactions") {
+          const allowed = new Set(["tipo", "id_categoria", "data_inicio", "data_fim", "status", "limit", "page"]);
+          if (Object.keys(args).some((key) => !allowed.has(key))) {
+            throw new AppError("A consulta contém um filtro não reconhecido.", 400);
+          }
+          const parsed = listTransactionsQuerySchema.safeParse({
+            ...args,
+            limit: args.limit === undefined ? 20 : args.limit,
+            page: args.page === undefined ? 1 : args.page,
+          });
+          if (!parsed.success) {
+            throw new AppError(parsed.error.issues.map((issue) => issue.message).join(" "), 400);
+          }
+          const query = parsed.data;
+          if ((query.limit ?? 20) > 50 || (query.page ?? 1) > 10000) {
+            throw new AppError("A consulta permite até 50 transações por página e no máximo 10.000 páginas.", 400);
+          }
+
+          const [transactions, categories] = await Promise.all([
+            transactionService.list(session.id_usuario, query),
+            categoryRepository.findAllByUser(session.id_usuario),
+          ]);
+          const categoryNames = new Map(categories.map((category) => [category.id_categoria, category.nome]));
+          const items = transactions.map((transaction) => ({
+            ...transaction,
+            categoria: categoryNames.get(transaction.id_categoria) ?? "Categoria não encontrada",
+          }));
+          const text = items.length
+            ? items.map((transaction) => [
+              transaction.data_transacao,
+              transaction.tipo,
+              formatBrl(transaction.valor),
+              transaction.descricao,
+              transaction.categoria,
+              transaction.status,
+            ].join(" | ")).join("\n")
+            : "Nenhuma transação encontrada com os filtros informados.";
+          return toolResult(id, text, {
+            transactions: items,
+            page: query.page ?? 1,
+            limit: query.limit ?? 20,
+            returned: items.length,
+          });
         }
-        return { status: 200, body: jsonRpcError(id, -32602, "Unknown tool.") };
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Não foi possível concluir a solicitação.";
+
+        if (toolName === "get_financial_summary") {
+          if (Object.keys(args).some((key) => key !== "data_inicio" && key !== "data_fim")) {
+            throw new AppError("Informe somente as datas inicial e final do resumo.", 400);
+          }
+          const today = todayDateOnly();
+          const defaultStart = today.slice(0, 7) + "-01";
+          const parsed = dashboardQuerySchema.safeParse({
+            data_inicio: args.data_inicio === undefined ? defaultStart : args.data_inicio,
+            data_fim: args.data_fim === undefined ? today : args.data_fim,
+          });
+          if (!parsed.success) {
+            throw new AppError(parsed.error.issues.map((issue) => issue.message).join(" "), 400);
+          }
+          if (parsed.data.data_fim && parsed.data.data_fim > today) {
+            throw new AppError("O resumo financeiro considera somente datas até hoje em São Paulo.", 400);
+          }
+
+          const summary = await dashboardService.getSummary(session.id_usuario, parsed.data);
+          const dataInicio = parsed.data.data_inicio ?? defaultStart;
+          const dataFim = parsed.data.data_fim ?? today;
+          const categoryLines = summary.por_categoria.length
+            ? summary.por_categoria.map((category) => [
+              category.nome,
+              " (",
+              category.tipo,
+              "): ",
+              formatBrl(category.total),
+            ].join("")).join("\n")
+            : "Nenhuma movimentação confirmada no período.";
+          const text = [
+            "Período: " + dataInicio + " a " + dataFim,
+            "Receitas confirmadas: " + formatBrl(summary.total_receitas),
+            "Despesas confirmadas: " + formatBrl(summary.total_despesas),
+            "Saldo do período: " + formatBrl(summary.saldo),
+            "Totais por categoria:",
+            categoryLines,
+          ].join("\n");
+          return toolResult(id, text, {
+            data_inicio: dataInicio,
+            data_fim: dataFim,
+            saldo: summary.saldo,
+            total_receitas: summary.total_receitas,
+            total_despesas: summary.total_despesas,
+            por_categoria: summary.por_categoria,
+          });
+        }
+
         return {
           status: 200,
-          body: jsonRpcResult(id, {
-            content: [{ type: "text", text: message }],
-            isError: true,
-          }),
+          body: jsonRpcError(id, -32602, "Unknown tool."),
         };
+      } catch (error) {
+        return toolErrorResult(id, error);
       }
     }
 
