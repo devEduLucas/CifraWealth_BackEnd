@@ -206,6 +206,52 @@ test('cadastro e confirmação reais com API Brevo mock, senhas vinculadas e lim
       assert.equal(brevoMock.messages.length, count);
     });
 
+    await t.test('site mantém sessão por 15 dias e app renova tokens sem novo login', async () => {
+      const email = newEmail();
+      await prisma.usuarios.create({
+        data: { nome: 'Teste Sessão', email, senha: await hashPassword(password), email_verificado: true },
+      });
+
+      const webLogin = await request('/auth/login', { email, password });
+      assert.equal(webLogin.status, 200);
+      assert.equal(webLogin.data.refreshToken, undefined);
+      const webClaims = jwt.decode(webLogin.data.token as string) as jwt.JwtPayload;
+      assert.equal((webClaims.exp ?? 0) - (webClaims.iat ?? 0), 15 * 24 * 60 * 60);
+
+      const mobileLogin = await request('/auth/login', { email, password, client: 'mobile' });
+      assert.equal(mobileLogin.status, 200);
+      assert.equal(typeof mobileLogin.data.refreshToken, 'string');
+      assert.equal(typeof mobileLogin.data.sessionId, 'string');
+      const mobileClaims = jwt.decode(mobileLogin.data.token as string) as jwt.JwtPayload;
+      assert.equal(mobileClaims.sessionId, mobileLogin.data.sessionId);
+      assert.equal((mobileClaims.exp ?? 0) - (mobileClaims.iat ?? 0), 15 * 60);
+
+      const oldRefreshToken = mobileLogin.data.refreshToken as string;
+      const refreshed = await request('/auth/refresh', { refreshToken: oldRefreshToken });
+      assert.equal(refreshed.status, 200);
+      assert.notEqual(refreshed.data.refreshToken, oldRefreshToken);
+      assert.equal(refreshed.data.sessionId, mobileLogin.data.sessionId);
+      assert.equal((await request('/auth/refresh', { refreshToken: oldRefreshToken })).status, 401);
+
+      const refreshedAccess = await fetch(base + '/goals', {
+        headers: { Authorization: 'Bearer ' + refreshed.data.token },
+      });
+      assert.equal(refreshedAccess.status, 200);
+
+      assert.equal((await request('/auth/logout', { refreshToken: refreshed.data.refreshToken })).status, 200);
+      assert.equal((await request('/auth/refresh', { refreshToken: refreshed.data.refreshToken })).status, 401);
+
+      const revokedAccess = await fetch(base + '/goals', {
+        headers: { Authorization: 'Bearer ' + refreshed.data.token },
+      });
+      assert.equal(revokedAccess.status, 401);
+
+      const storedSession = await prisma.auth_sessions.findUnique({
+        where: { id_auth_session: mobileLogin.data.sessionId as string },
+      });
+      assert.ok(storedSession?.revoked_at);
+    });
+
     await t.test('recuperação usa link único, rejeita tokens incorretos e encerra sessões antigas', async () => {
       const email = newEmail();
       await prisma.usuarios.create({ data: { nome: 'Teste Recuperação', email, senha: await hashPassword(password), email_verificado: true } });

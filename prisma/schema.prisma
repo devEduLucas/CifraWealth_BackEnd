@@ -149,6 +149,22 @@ model mcp_oauth_sessions {
   @@index([refresh_expires_at], map: "idx_mcp_oauth_session_refresh_expiry")
 }
 
+model auth_sessions {
+  id_auth_session      String    @id @db.Char(36)
+  id_usuario           Int
+  refresh_token_hash   String    @unique(map: "uq_auth_session_refresh_hash") @db.Char(64)
+  credential_version   String    @db.Char(64)
+  expires_at           DateTime  @db.DateTime(0)
+  absolute_expires_at  DateTime  @db.DateTime(0)
+  last_used_at         DateTime  @default(now()) @db.DateTime(0)
+  created_at           DateTime  @default(now()) @db.Timestamp(0)
+  revoked_at           DateTime? @db.DateTime(0)
+  usuarios             usuarios  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, map: "fk_auth_session_user")
+
+  @@index([id_usuario, revoked_at], map: "idx_auth_session_user_revoked")
+  @@index([expires_at, absolute_expires_at], map: "idx_auth_session_expiry")
+}
+
 model usuarios {
   id_usuario        Int                 @id @default(autoincrement())
   nome              String              @db.VarChar(50)
@@ -169,6 +185,7 @@ model usuarios {
   widget_favorites  widget_favorites[]
   mcp_oauth_authorization_flows mcp_oauth_authorization_flows[]
   mcp_oauth_sessions mcp_oauth_sessions[]
+  auth_sessions auth_sessions[]
 }
 
 enum categorias_tipo {

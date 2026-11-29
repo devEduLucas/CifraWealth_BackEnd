@@ -7,6 +7,7 @@ const ACCESS_TOKEN_PURPOSE = "access";
 export interface TokenPayload {
   userId: number;
   credentialVersion: string;
+  sessionId?: string;
 }
 
 interface SessionCredentials {
@@ -29,9 +30,9 @@ export function matchesSessionVersion(version: string, user: SessionCredentials)
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
-export function signToken(payload: TokenPayload): string {
+export function signToken(payload: TokenPayload, expiresIn: string | number = jwtConfig.expiresIn): string {
   return jwt.sign({ ...payload, purpose: ACCESS_TOKEN_PURPOSE }, jwtConfig.secret, {
-    expiresIn: jwtConfig.expiresIn,
+    expiresIn,
     algorithm: "HS256",
   } as jwt.SignOptions);
 }
@@ -43,7 +44,11 @@ export function verifyToken(token: string): TokenPayload {
     typeof payload === "string" ||
     payload.purpose !== ACCESS_TOKEN_PURPOSE ||
     !Number.isSafeInteger(payload.userId) || payload.userId <= 0 ||
-    typeof payload.credentialVersion !== "string" || !/^[a-f0-9]{64}$/.test(payload.credentialVersion)
+    typeof payload.credentialVersion !== "string" || !/^[a-f0-9]{64}$/.test(payload.credentialVersion) ||
+    (payload.sessionId !== undefined && (
+      typeof payload.sessionId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.sessionId)
+    ))
   ) {
     throw new Error("Invalid token payload or purpose");
   }

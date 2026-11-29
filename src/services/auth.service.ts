@@ -5,6 +5,7 @@ import { toUserResponse } from "./user.service.js";
 import { AppError } from "../utils/AppError.js";
 import { comparePassword, hashPassword } from "../utils/hashPassword.js";
 import { sessionVersion, signToken } from "../utils/jwt.js";
+import { createMobileAuthSession, refreshMobileAuthSession, revokeMobileAuthSession } from "./authSession.service.js";
 import { env } from "../config/env.js";
 import { googleAudiences } from "../utils/googleAudiences.js";
 import { createPasswordResetToken, matchesPasswordResetToken, readPasswordResetToken } from "../utils/PasswordResetToken.js";
@@ -58,7 +59,9 @@ export const authService = {
       throw new AppError("Confirme seu e-mail pelo link enviado à sua caixa de entrada antes de entrar.", 403);
     }
 
-    const token = signToken({ userId: user.id_usuario, credentialVersion: sessionVersion(user) });
+    const authTokens = input.client === "mobile"
+      ? await createMobileAuthSession(user)
+      : { token: signToken({ userId: user.id_usuario, credentialVersion: sessionVersion(user) }) };
     logSlowLogin(startedAt, lookupMs, passwordCheckMs);
 
     // ultimo_login é informativo; não deve manter o usuário esperando por uma
@@ -69,7 +72,7 @@ export const authService = {
       });
     });
 
-    return { user: toUserResponse(user), token };
+    return { user: toUserResponse(user), ...authTokens };
   },
 
   async google(input: GoogleLoginInput): Promise<AuthResponse> {
@@ -149,11 +152,13 @@ export const authService = {
       });
 
       const tokenStartedAt = performance.now();
-      const token = signToken({ userId: user.id_usuario, credentialVersion: sessionVersion(user) });
+      const authTokens = input.client === "mobile"
+        ? await createMobileAuthSession(user)
+        : { token: signToken({ userId: user.id_usuario, credentialVersion: sessionVersion(user) }) };
       stages.tokenSigning = performance.now() - tokenStartedAt;
 
       outcome = "success";
-      return { user: toUserResponse(user), token };
+      return { user: toUserResponse(user), ...authTokens };
     } finally {
       const totalMs = performance.now() - startedAt;
       if (totalMs >= env.SLOW_REQUEST_MS) {
@@ -164,6 +169,15 @@ export const authService = {
         });
       }
     }
+  },
+
+  async refresh(refreshToken: string): Promise<AuthResponse> {
+    return refreshMobileAuthSession(refreshToken);
+  },
+
+  async logout(refreshToken: string): Promise<{ message: string }> {
+    await revokeMobileAuthSession(refreshToken);
+    return { message: "Sessão encerrada com sucesso." };
   },
 
   async forgotPassword(input: ForgotPasswordInput): Promise<{ message: string }> {
