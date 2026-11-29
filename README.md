@@ -116,7 +116,7 @@ O backend expõe um servidor MCP em `/api/mcp` com OAuth Authorization Code + PK
 
 Consulte [o guia de publicação do CifraWealth como Connected App MCP](docs/gemini-connected-app-mcp.md) para configurar o Google Connected Console, verificar o domínio, configurar OAuth, sincronizar as ferramentas, criar contas de homologação e solicitar revisão. A variável `GOOGLE_CONNECTED_APP_VERIFICATION_TOKEN` só deve receber o token real gerado no Console; nunca use valor inventado ou o inclua no Git.
 
-A CI executa a suíte de contrato MCP em `npm test` e os testes de integração em MySQL local em `npm run test:integration`. O teste MCP cria contas temporárias próprias, verifica isolamento entre contas, criação e duplicidade de categorias, idempotência de transações, resumo financeiro e revogação de sessões após mudança de credenciais.
+A CI executa a suíte de contrato MCP em `npm test` e a suíte específica de integração MCP em MySQL local em `npm run test:mcp:integration`. A suíte de integração geral do projeto continua disponível separadamente em `npm run test:integration`. O teste MCP cria contas temporárias próprias, verifica isolamento entre contas, criação e duplicidade de categorias, idempotência de transações, resumo financeiro e revogação de sessões após mudança de credenciais.
 
 ## Voz pelo widget Android
 
