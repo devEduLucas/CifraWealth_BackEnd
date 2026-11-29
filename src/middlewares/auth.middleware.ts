@@ -30,7 +30,7 @@ export async function authMiddleware(req: Request, _res: Response, next: NextFun
   }
 
   try {
-    const user = await userRepository.findForSessionValidation(payload.userId);
+    const user = await userRepository.findForSessionValidation(payload.userId, payload.sessionId);
     if (!user || user.email_verificado !== true) {
       next(new AppError("Usuário não encontrado ou inativo.", 401));
       return;
