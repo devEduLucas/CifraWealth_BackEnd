@@ -96,6 +96,22 @@ const profile = {
   acesso_google: true,
 };
 
+test("remoção manual da foto persiste como campo vazio e não volta a importar a foto Google", async (context) => {
+  const updatedUser = { ...user, ...profile, foto_perfil: "" };
+  const update = context.mock.method(userRepository, "updateProfile", async () => updatedUser);
+
+  const response = await profileService.update(user.id_usuario, {
+    fullName: "Nome Sobrenome",
+    avatar: null,
+  });
+
+  assert.deepEqual(update.mock.calls[0]?.arguments, [
+    user.id_usuario,
+    { nome: "Nome", sobrenome: "Sobrenome", foto_perfil: "" },
+  ]);
+  assert.equal(response.foto_perfil, "");
+});
+
 test("resposta de perfil preserva imagens e formas de acesso sem expor credenciais", () => {
   assert.deepEqual(toUserResponse({ ...user, ...profile }), profile);
   assert.deepEqual(toUserResponse({ ...user, ...profile, senha: null, google_id: null, foto_perfil: null, capa_perfil: null }), {
