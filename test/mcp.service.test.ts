@@ -2,11 +2,43 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mcpOAuthService, mcpServerService } from "../src/services/mcp.service.js";
 
+type TestSchemaProperty = {
+  type?: string;
+  maxLength?: number;
+  maximum?: number;
+  minimum?: number;
+  exclusiveMinimum?: number;
+  enum?: readonly string[];
+  required?: readonly string[];
+  items?: { required?: readonly string[] };
+  [key: string]: unknown;
+};
+
+type TestJsonSchema = {
+  type: string;
+  additionalProperties?: boolean;
+  required?: readonly string[];
+  properties: Record<string, TestSchemaProperty>;
+};
+
+type TestTool = {
+  name: string;
+  description: string;
+  annotations: {
+    readOnlyHint?: boolean;
+    destructiveHint?: boolean;
+    idempotentHint?: boolean;
+    openWorldHint?: boolean;
+  };
+  inputSchema: TestJsonSchema;
+  outputSchema?: TestJsonSchema;
+};
+
 const tools = () => mcpServerService.tools();
-const tool = (name: string) => {
+const tool = (name: string): TestTool => {
   const match = tools().find((item) => item.name === name);
   assert.ok(match, `MCP tool ${name} must be registered.`);
-  return match;
+  return match as unknown as TestTool;
 };
 
 test("OAuth discovery advertises Authorization Code, PKCE S256, refresh and dynamic registration", () => {
