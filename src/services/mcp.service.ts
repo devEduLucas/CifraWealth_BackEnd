@@ -561,7 +561,7 @@ const MCP_TOOLS = [
       required: ["success", "message"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
   {
     name: "list_transactions",
@@ -755,7 +755,7 @@ export const mcpServerService = {
             parsed.data.nome,
             parsed.data.tipo,
           );
-          const alreadyExists = category !== null;
+          let alreadyExists = category !== null;
 
           if (!category) {
             try {
@@ -770,6 +770,7 @@ export const mcpServerService = {
                 parsed.data.tipo,
               );
               if (!category) throw error;
+              alreadyExists = true;
             }
           }
 
@@ -785,6 +786,10 @@ export const mcpServerService = {
         }
 
         if (toolName === "create_transaction") {
+          const allowed = new Set(["tipo", "valor", "descricao", "id_categoria", "data_transacao"]);
+          if (Object.keys(args).some((key) => !allowed.has(key))) {
+            throw new AppError("A movimentação contém um campo não reconhecido.", 400);
+          }
           const type = args.tipo;
           if (type !== "receita" && type !== "despesa") throw new AppError("Informe se a movimentação é receita ou despesa.", 400);
           const value = moneySchema.safeParse(args.valor);
