@@ -30,7 +30,7 @@ export function matchesSessionVersion(version: string, user: SessionCredentials)
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
-export function signToken(payload: TokenPayload, expiresIn: jwt.SignOptions["expiresIn"] = jwtConfig.expiresIn): string {
+export function signToken(payload: TokenPayload, expiresIn: string | number = jwtConfig.expiresIn): string {
   return jwt.sign({ ...payload, purpose: ACCESS_TOKEN_PURPOSE }, jwtConfig.secret, {
     expiresIn,
     algorithm: "HS256",
