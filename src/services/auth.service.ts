@@ -128,6 +128,10 @@ export const authService = {
         }
       }
 
+      if (!user) {
+        throw new AppError("Não foi possível concluir a autenticação Google.", 401);
+      }
+
       // Completa contas Google antigas vinculadas por e-mail que ainda não têm foto.
       // O método do repositório só grava a imagem se o usuário ainda não escolheu outra.
       if (!user.foto_perfil && payload.picture) {
