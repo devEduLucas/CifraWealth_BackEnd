@@ -135,7 +135,7 @@ export const authService = {
       // Completa contas Google antigas vinculadas por e-mail que ainda não têm foto.
       // O método do repositório só grava a imagem se o usuário ainda não escolheu outra.
       const authenticatedUserId = user.id_usuario;
-      if (!user.foto_perfil && payload.picture) {
+      if (user.foto_perfil == null && payload.picture) {
         user = await measure("googleAvatar", () =>
           userRepository.setGoogleAvatarIfMissing(authenticatedUserId, payload.picture!)
         );
