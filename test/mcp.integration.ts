@@ -7,6 +7,7 @@ import { env } from "../src/config/env.js";
 import { mcpServerService } from "../src/services/mcp.service.js";
 import { todayDateOnly } from "../src/utils/formatDate.js";
 import { userRepository } from "../src/repositories/user.repository.js";
+import { mcpOAuthService } from "../src/services/mcp.service.js";
 
 type CategoryResult = {
   id_categoria: number;
@@ -60,6 +61,7 @@ test("MCP: cria categorias, registra e consulta transações e resume somente os
   const suffix = randomUUID();
   const emails: string[] = [];
   let clientId: string | undefined;
+  let oauthClientId: string | undefined;
   const userIds: number[] = [];
 
   try {
@@ -268,9 +270,86 @@ test("MCP: cria categorias, registra e consulta transações e resume somente os
       method: "tools/list",
     });
     assert.equal(revokedSessionCall.status, 401, "A troca de senha deve revogar imediatamente a sessão MCP existente.");
+
+    const oauthRedirectUri = "https://oauth-redirect.googleusercontent.com/r/test-app-cifrawealth-backend";
+    const oauthClient = await mcpOAuthService.registerClient({
+      client_name: "Gemini Connected App integration test",
+      redirect_uris: [oauthRedirectUri],
+    });
+    oauthClientId = oauthClient.client_id;
+    const persistedClient = await prisma.mcp_oauth_clients.findUniqueOrThrow({
+      where: { client_id: oauthClient.client_id },
+    });
+    assert.notEqual(persistedClient.client_secret_hash, oauthClient.client_secret);
+
+    const verifier = randomBytes(48).toString("base64url");
+    const challenge = createHash("sha256").update(verifier).digest("base64url");
+    const state = randomUUID();
+    const authorizationUrl = await mcpOAuthService.beginAuthorization({
+      client_id: oauthClient.client_id,
+      redirect_uri: oauthRedirectUri,
+      response_type: "code",
+      scope: "mcp",
+      state,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    const authorizationRequestId = new URL(authorizationUrl).searchParams.get("request_id");
+    assert.ok(authorizationRequestId);
+
+    const consentRequest = await mcpOAuthService.getAuthorizationRequest(authorizationRequestId);
+    assert.equal(consentRequest.client_name, "Gemini Connected App integration test");
+    const callbackUrl = await mcpOAuthService.approveAuthorization(authorizationRequestId, userA.id_usuario);
+    const callback = new URL(callbackUrl);
+    assert.equal(callback.searchParams.get("state"), state);
+    const authorizationCode = callback.searchParams.get("code");
+    assert.ok(authorizationCode);
+
+    const exchanged = await mcpOAuthService.exchangeToken({
+      grant_type: "authorization_code",
+      client_id: oauthClient.client_id,
+      client_secret: oauthClient.client_secret,
+      redirect_uri: oauthRedirectUri,
+      code: authorizationCode,
+      code_verifier: verifier,
+    });
+    assert.equal(exchanged.token_type, "Bearer");
+    assert.equal(exchanged.expires_in, 15 * 60);
+    assert.equal(typeof exchanged.access_token, "string");
+    assert.equal(typeof exchanged.refresh_token, "string");
+
+    const oauthCall = await mcpServerService.handleRequest(requestFor(exchanged.access_token), {
+      jsonrpc: "2.0",
+      id: "oauth-authorized-tools-list",
+      method: "tools/list",
+    });
+    assert.equal(oauthCall.status, 200);
+
+    const refreshed = await mcpOAuthService.exchangeToken({
+      grant_type: "refresh_token",
+      client_id: oauthClient.client_id,
+      client_secret: oauthClient.client_secret,
+      refresh_token: exchanged.refresh_token,
+    });
+    assert.equal(refreshed.refresh_token, exchanged.refresh_token, "O refresh token persistente permanece estável durante o vínculo.");
+    assert.notEqual(refreshed.access_token, exchanged.access_token);
+
+    await mcpOAuthService.revokeToken({
+      client_id: oauthClient.client_id,
+      client_secret: oauthClient.client_secret,
+      token: refreshed.refresh_token,
+    });
+    const revokedCall = await mcpServerService.handleRequest(requestFor(refreshed.access_token), {
+      jsonrpc: "2.0",
+      id: "oauth-revoked-tools-list",
+      method: "tools/list",
+    });
+    assert.equal(revokedCall.status, 401);
   } finally {
-    if (clientId) {
-      await prisma.mcp_oauth_clients.deleteMany({ where: { client_id: clientId } });
+    if (clientId || oauthClientId) {
+      await prisma.mcp_oauth_clients.deleteMany({
+        where: { client_id: { in: [clientId, oauthClientId].filter((value): value is string => Boolean(value)) } },
+      });
     }
     if (userIds.length > 0) {
       await prisma.usuarios.deleteMany({ where: { id_usuario: { in: userIds } } });
