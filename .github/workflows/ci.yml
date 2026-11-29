@@ -56,8 +56,8 @@ jobs:
       - name: Run unit and contract tests
         run: npm test
 
-      - name: Run MySQL integration tests
-        run: npm run test:integration
+      - name: Run MCP MySQL integration tests
+        run: npm run test:mcp:integration
 
       - name: Typecheck source
         run: npm run typecheck
