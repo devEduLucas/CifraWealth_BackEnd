@@ -6,11 +6,28 @@ declare global {
   var __prisma: PrismaClient | undefined;
 }
 
-export const prisma =
-  global.__prisma ??
-  new PrismaClient({
-    log: env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+function createPrismaClient(): PrismaClient {
+  const client = new PrismaClient({
+    log: [
+      { emit: "event", level: "query" },
+      { emit: "stdout", level: "warn" },
+      { emit: "stdout", level: "error" },
+    ],
   });
+
+  // Never log SQL text or bound parameters: they may contain personal data.
+  client.$on("query", (event) => {
+    if (event.duration < env.SLOW_QUERY_MS) return;
+    console.warn("[DB_PERF] Consulta acima do limite esperado.", {
+      durationMs: event.duration,
+      target: event.target,
+    });
+  });
+
+  return client;
+}
+
+export const prisma = global.__prisma ?? createPrismaClient();
 
 if (env.NODE_ENV !== "production") {
   global.__prisma = prisma;

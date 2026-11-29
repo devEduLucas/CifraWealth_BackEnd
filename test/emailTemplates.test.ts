@@ -53,5 +53,7 @@ test('confirmação e recuperação mantêm instruções e links equivalentes em
 
   assert.ok(captured[0]!.htmlContent.indexOf('informe a senha') < captured[0]!.htmlContent.indexOf('<a href='));
   assert.ok(captured[0]!.textContent.includes('senha que você acabou de criar'));
+  assert.ok(captured[0]!.textContent.includes('abrirá diretamente no app'));
   assert.ok(captured[1]!.textContent.includes('Sua senha só muda quando você concluir'));
+  assert.ok(captured[1]!.textContent.includes('abrirá diretamente no app'));
 });

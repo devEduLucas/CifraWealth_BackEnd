@@ -16,6 +16,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatória."),
+  SLOW_REQUEST_MS: z.coerce.number().int().min(50).max(60_000).default(500),
+  SLOW_QUERY_MS: z.coerce.number().int().min(50).max(60_000).default(250),
   JWT_SECRET: z.string().min(1, "JWT_SECRET é obrigatória."),
   EMAIL_VERIFICATION_SECRET: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),

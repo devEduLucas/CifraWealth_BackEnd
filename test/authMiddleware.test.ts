@@ -39,7 +39,7 @@ async function authenticate(token: string) {
 }
 
 test("token inválido retorna 401 sem consultar o repositório", async (t) => {
-  const find = t.mock.method(userRepository, "findById", async () => user);
+  const find = t.mock.method(userRepository, "findForSessionValidation", async () => user);
   const { req, error } = await authenticate("invalid-token");
   assert.ok(error instanceof AppError);
   assert.equal(error.statusCode, 401);
@@ -49,7 +49,7 @@ test("token inválido retorna 401 sem consultar o repositório", async (t) => {
 
 test("falha do repositório retorna 500 sem invalidar a sessão nem expor detalhes", async (t) => {
   const unavailable = new Error("SIMULATED_DATABASE_UNAVAILABLE");
-  t.mock.method(userRepository, "findById", async () => {
+  t.mock.method(userRepository, "findForSessionValidation", async () => {
     throw unavailable;
   });
   const log = t.mock.method(console, "error", () => {});
@@ -77,7 +77,7 @@ test("falha do repositório retorna 500 sem invalidar a sessão nem expor detalh
 
 test("sessão válida continua autenticando após uma tentativa com falha temporária", async (t) => {
   let unavailable = true;
-  t.mock.method(userRepository, "findById", async () => {
+  t.mock.method(userRepository, "findForSessionValidation", async () => {
     if (unavailable) throw new Error("SIMULATED_DATABASE_UNAVAILABLE");
     return user;
   });
@@ -89,7 +89,7 @@ test("sessão válida continua autenticando após uma tentativa com falha tempor
 });
 
 test("sessão revogada continua retornando 401 e não autentica o usuário", async (t) => {
-  t.mock.method(userRepository, "findById", async () => ({
+  t.mock.method(userRepository, "findForSessionValidation", async () => ({
     ...user,
     senha: "credentials-changed",
   }));
