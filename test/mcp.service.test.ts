@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mcpServerService } from "../src/services/mcp.service.js";
+import { mcpOAuthService, mcpServerService } from "../src/services/mcp.service.js";
 
 const tools = () => mcpServerService.tools();
 const tool = (name: string) => {
@@ -8,6 +8,27 @@ const tool = (name: string) => {
   assert.ok(match, `MCP tool ${name} must be registered.`);
   return match;
 };
+
+test("OAuth discovery advertises Authorization Code, PKCE S256, refresh and dynamic registration", () => {
+  const metadata = mcpOAuthService.authorizationServerMetadata();
+  assert.match(metadata.issuer, /^https:\/\//);
+  assert.match(metadata.authorization_endpoint, /\/api\/mcp\/oauth\/authorize$/);
+  assert.match(metadata.token_endpoint, /\/api\/mcp\/oauth\/token$/);
+  assert.match(metadata.registration_endpoint, /\/api\/mcp\/oauth\/register$/);
+  assert.ok(metadata.response_types_supported.includes("code"));
+  assert.ok(metadata.grant_types_supported.includes("authorization_code"));
+  assert.ok(metadata.grant_types_supported.includes("refresh_token"));
+  assert.deepEqual(metadata.code_challenge_methods_supported, ["S256"]);
+  assert.ok(metadata.scopes_supported.includes("mcp"));
+});
+
+test("OAuth protected-resource discovery points to the exact MCP resource and trusted issuer", () => {
+  const metadata = mcpOAuthService.protectedResourceMetadata();
+  assert.match(metadata.resource, /\/api\/mcp$/);
+  assert.deepEqual(metadata.authorization_servers, [mcpOAuthService.authorizationServerMetadata().issuer]);
+  assert.deepEqual(metadata.bearer_methods_supported, ["header"]);
+  assert.ok(metadata.scopes_supported.includes("mcp"));
+});
 
 test("MCP exposes only the approved CifraWealth financial tools", () => {
   assert.deepEqual(
