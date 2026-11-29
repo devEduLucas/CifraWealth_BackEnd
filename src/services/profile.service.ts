@@ -32,7 +32,7 @@ export const profileService = {
       await userRepository.updateProfile(userId, {
         nome: nome!,
         sobrenome: rest.join(" ") || null,
-        ...(input.avatar !== undefined ? { foto_perfil: input.avatar } : {}),
+        ...(input.avatar !== undefined ? { foto_perfil: input.avatar ?? '' } : {}),
         ...(input.cover !== undefined ? { capa_perfil: input.cover } : {}),
       }),
     );

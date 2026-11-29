@@ -128,6 +128,19 @@ export const authService = {
         }
       }
 
+      if (!user) {
+        throw new AppError("Não foi possível concluir a autenticação Google.", 401);
+      }
+
+      // Completa contas Google antigas vinculadas por e-mail que ainda não têm foto.
+      // O método do repositório só grava a imagem se o usuário ainda não escolheu outra.
+      const authenticatedUserId = user.id_usuario;
+      if (user.foto_perfil == null && payload.picture) {
+        user = await measure("googleAvatar", () =>
+          userRepository.setGoogleAvatarIfMissing(authenticatedUserId, payload.picture!)
+        );
+      }
+
       // ultimo_login é informativo e não deve atrasar a resposta de autenticação.
       void userRepository.updateLastLogin(user.id_usuario).catch((error: unknown) => {
         console.error("[AUTH] Falha ao atualizar ultimo_login após login Google.", {

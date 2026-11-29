@@ -105,6 +105,16 @@ export const userRepository = {
     });
   },
 
+  // Importa a foto do Google apenas quando o perfil ainda não tem uma imagem.
+  // Uma foto escolhida manualmente nunca é substituída por logins posteriores.
+  async setGoogleAvatarIfMissing(userId: number, picture: string): Promise<usuarios> {
+    await prisma.usuarios.updateMany({
+      where: { id_usuario: userId, foto_perfil: null },
+      data: { foto_perfil: picture },
+    });
+    return prisma.usuarios.findUniqueOrThrow({ where: { id_usuario: userId } });
+  },
+
   updateLastLogin(userId: number): Promise<usuarios> {
     return prisma.usuarios.update({
       where: { id_usuario: userId },
