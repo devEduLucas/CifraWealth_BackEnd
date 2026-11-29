@@ -352,6 +352,9 @@ test("MCP: cria categorias, registra e consulta transações e resume somente os
       });
     }
     if (userIds.length > 0) {
+      await prisma.transacoes.deleteMany({ where: { id_usuario: { in: userIds } } });
+      await prisma.metas_financeiras.deleteMany({ where: { id_usuario: { in: userIds } } });
+      await prisma.categorias.deleteMany({ where: { id_usuario: { in: userIds } } });
       await prisma.usuarios.deleteMany({ where: { id_usuario: { in: userIds } } });
     }
     if (emails.length > 0) {
