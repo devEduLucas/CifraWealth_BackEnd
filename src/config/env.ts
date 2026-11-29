@@ -23,7 +23,7 @@ const envSchema = z.object({
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().min(32, "EMAIL_VERIFICATION_SECRET deve ter pelo menos 32 caracteres.").optional()
   ),
-  JWT_EXPIRES_IN: z.string().default("1d"),
+  JWT_EXPIRES_IN: z.string().default("15d"),
   CORS_ORIGIN: z.string().min(1, "CORS_ORIGIN é obrigatória."),
   TRUST_PROXY: trustProxySchema,
   GOOGLE_CLIENT_ID: optionalEnvString,
