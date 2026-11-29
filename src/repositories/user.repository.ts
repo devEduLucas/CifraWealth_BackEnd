@@ -61,9 +61,22 @@ export const userRepository = {
 
   // O middleware JWT precisa somente dos campos usados na versão da sessão.
   // Evita transferir foto_perfil/capa_perfil em cada requisição autenticada.
-  findForSessionValidation(userId: number) {
+  findForSessionValidation(userId: number, sessionId?: string) {
+    const now = new Date();
     return prisma.usuarios.findUnique({
-      where: { id_usuario: userId },
+      where: {
+        id_usuario: userId,
+        ...(sessionId ? {
+          auth_sessions: {
+            some: {
+              id_auth_session: sessionId,
+              revoked_at: null,
+              expires_at: { gt: now },
+              absolute_expires_at: { gt: now },
+            },
+          },
+        } : {}),
+      },
       select: {
         id_usuario: true,
         email: true,
