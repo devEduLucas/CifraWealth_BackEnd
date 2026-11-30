@@ -1,0 +1,44 @@
+name: Keep Render backend warm
+
+on:
+  # Run away from the top of the hour to reduce GitHub schedule delays.
+  schedule:
+    - cron: "3-58/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keep-backend-awake:
+    name: Ping the lightweight health endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Keep the Render web service active
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          HEALTH_URL="https://cifrawealth-backend.onrender.com/api/health"
+          echo "Checking CifraWealth backend health endpoint..."
+
+          RESPONSE="$(curl \
+            --fail \
+            --silent \
+            --show-error \
+            --connect-timeout 10 \
+            --max-time 20 \
+            --retry 4 \
+            --retry-all-errors \
+            --retry-delay 15 \
+            "$HEALTH_URL")"
+
+          echo "$RESPONSE"
+
+          if ! grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' <<< "$RESPONSE"; then
+            echo "::error::The health endpoint did not return the expected status."
+            exit 1
+          fi
+
+          echo "::notice::CifraWealth backend responded successfully."
