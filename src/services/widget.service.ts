@@ -37,7 +37,7 @@ async function ensureCategory(userId: number, categoryId: number, type: "receita
 
 export const widgetService = {
   createSession(userId: number, input: WidgetDeviceInput) {
-    return widgetRepository.createSession(userId, input.deviceId, 30);
+    return widgetRepository.createSession(userId, input.deviceId);
   },
 
   revokeSession(userId: number, deviceId: string) {

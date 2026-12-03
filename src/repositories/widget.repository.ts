@@ -2,12 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "../lib/prisma.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { WidgetFavoriteInput, UpdateWidgetFavoriteInput } from "../types/widget.types.js";
+import { isWidgetSessionExpired } from "../utils/widgetSession.js";
 
 export const widgetRepository = {
-  async createSession(userId: number, deviceId: string, ttlDays = 30): Promise<{ token: string; expiresAt: Date }> {
+  async createSession(userId: number, deviceId: string): Promise<{ token: string; expiresAt: null }> {
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
-    const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
 
     await prisma.widget_sessions.upsert({
       where: { id_usuario_device_id: { id_usuario: userId, device_id: deviceId } },
@@ -15,18 +15,18 @@ export const widgetRepository = {
         id_usuario: userId,
         device_id: deviceId,
         token_hash: tokenHash,
-        expires_at: expiresAt,
+        expires_at: null,
         revoked_at: null,
       },
       update: {
         token_hash: tokenHash,
-        expires_at: expiresAt,
+        expires_at: null,
         revoked_at: null,
         last_used_at: null,
       },
     });
 
-    return { token, expiresAt };
+    return { token, expiresAt: null };
   },
 
   revokeSession(userId: number, deviceId: string) {
@@ -36,16 +36,28 @@ export const widgetRepository = {
     });
   },
 
-  findActiveSessionByToken(token: string) {
+  revokeAllSessions(userId: number) {
+    return prisma.widget_sessions.updateMany({
+      where: { id_usuario: userId, revoked_at: null },
+      data: { revoked_at: new Date() },
+    });
+  },
+
+  async findActiveSessionByToken(token: string) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
-    return prisma.widget_sessions.findFirst({
+    const session = await prisma.widget_sessions.findFirst({
       where: {
         token_hash: tokenHash,
         revoked_at: null,
-        expires_at: { gt: new Date() },
       },
-      select: { id_widget_session: true, id_usuario: true },
+      select: { id_widget_session: true, id_usuario: true, expires_at: true },
     });
+
+    if (!session || isWidgetSessionExpired(session.expires_at)) return null;
+    return {
+      id_widget_session: session.id_widget_session,
+      id_usuario: session.id_usuario,
+    };
   },
 
   markSessionUsed(id: number) {

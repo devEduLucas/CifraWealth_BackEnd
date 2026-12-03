@@ -56,6 +56,9 @@ jobs:
       - name: Run unit and contract tests
         run: npm test
 
+      - name: Run authentication and widget MySQL integration tests
+        run: node --import tsx --test test/auth.integration.ts
+
       - name: Run MCP MySQL integration tests
         run: npm run test:mcp:integration
 
