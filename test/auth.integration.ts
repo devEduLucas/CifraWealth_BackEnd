@@ -258,6 +258,18 @@ test('cadastro e confirmação reais com API Brevo mock, senhas vinculadas e lim
       const login = await request('/auth/login', { email, password });
       assert.equal(login.status, 200);
       const accessToken = login.data.token as string;
+      const widgetSessionResponse = await fetch(base + '/widgets/sessions', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: '2a9b0ab2-0c22-4f18-9061-1a3ed6e9d8fc' }),
+      });
+      assert.equal(widgetSessionResponse.status, 201);
+      const widgetSession = await widgetSessionResponse.json() as { token: string; expiresAt: string | null };
+      assert.equal(widgetSession.expiresAt, null);
+      const widgetAccessBeforeReset = await fetch(base + '/widgets/voice-categories', {
+        headers: { Authorization: 'Bearer ' + widgetSession.token },
+      });
+      assert.equal(widgetAccessBeforeReset.status, 200);
       assert.equal((await request('/auth/forgot-password', { email })).status, 200);
       const token = brevoMock.lastToken();
       assert.match(brevoMock.messages.at(-1)!.htmlContent!, /\/reset-password\?token=/);
@@ -281,6 +293,10 @@ test('cadastro e confirmação reais com API Brevo mock, senhas vinculadas e lim
       assert.equal(nextLogin.status, 200);
       assert.equal((await fetch(base + '/goals', { headers: { Authorization: 'Bearer ' + accessToken } })).status, 401);
       assert.equal((await fetch(base + '/goals', { headers: { Authorization: 'Bearer ' + nextLogin.data.token } })).status, 200);
+      const widgetAccessAfterReset = await fetch(base + '/widgets/voice-categories', {
+        headers: { Authorization: 'Bearer ' + widgetSession.token },
+      });
+      assert.equal(widgetAccessAfterReset.status, 401);
     });
 
     await t.test('falha e timeout da Brevo retornam erro sem alterar a senha', async () => {
