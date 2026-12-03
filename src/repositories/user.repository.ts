@@ -121,6 +121,10 @@ export const userRepository = {
         where: { id_usuario: userId, revoked_at: null },
         data: { revoked_at: new Date() },
       });
+      await tx.widget_sessions.updateMany({
+        where: { id_usuario: userId, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
       return user;
     });
   },
@@ -179,6 +183,10 @@ export const userRepository = {
       });
       if (updated.count === 1) {
         await tx.mcp_oauth_sessions.updateMany({
+          where: { id_usuario: current.id_usuario, revoked_at: null },
+          data: { revoked_at: new Date() },
+        });
+        await tx.widget_sessions.updateMany({
           where: { id_usuario: current.id_usuario, revoked_at: null },
           data: { revoked_at: new Date() },
         });
