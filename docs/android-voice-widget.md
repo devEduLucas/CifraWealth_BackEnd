@@ -72,6 +72,12 @@ A API valida novamente a titularidade e o tipo da categoria, o valor, a descriç
 - Os endpoints de voz têm limitação de requisições por IP.
 - A API nunca recebe o áudio ou a transcrição bruta, apenas os campos validados do lançamento.
 
+## Persistência da sessão do dispositivo
+
+A credencial restrita do widget não expira por tempo sem uso. Depois de provisionada uma vez, ela continua disponível mesmo que o aplicativo principal fique fechado por dias ou meses. O servidor armazena somente o hash do token e mantém os escopos limitados às operações documentadas nesta página.
+
+A sessão é revogada quando o usuário sai da conta no dispositivo, quando as credenciais da conta são alteradas (redefinição de senha ou vínculo inicial com Google) ou quando a conta é excluída. O segredo em texto puro permanece cifrado pelo Android Keystore no aparelho. A migração converte as sessões antigas ainda válidas para esse comportamento; sessões antigas que já estavam expiradas precisam ser provisionadas novamente ao abrir o app uma vez.
+
 ## Limites desta primeira versão
 
 - É necessário tocar no botão do widget; não há escuta contínua nem palavra de ativação "Cifra".
