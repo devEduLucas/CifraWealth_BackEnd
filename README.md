@@ -393,3 +393,15 @@ load-tests/        # Cenários k6
 A documentação de requisitos registra também pendências e limites de validação; não representa aprovação automática de todos os cenários. Backups, rastreabilidade financeira, medições e compatibilidade precisam das evidências próprias de aceite.
 
 Para contribuir, atualize `main`, abra uma branch, explique o problema e a verificação realizada e envie uma PR. Mudanças de comportamento devem atualizar contratos, testes e documentação correspondente. Revise arquivos gerados separadamente e mantenha credenciais fora dos commits.
+
+## Integração opcional com HookTrace
+
+Quando `HOOKTRACE_CAPTURE_URL` está configurada, o backend encaminha ao [HookTrace](https://github.com/devEduLucas/HookTrace_Backend) um resumo de cada requisição processada pelo middleware `/api`. Isso permite visualizar chamadas da aplicação web, do aplicativo mobile e de clientes de API no histórico **Events** do HookTrace.
+
+1. No painel do HookTrace, crie um endpoint de captura e copie a `captureUrl` exibida na criação.
+2. Configure essa URL como `HOOKTRACE_CAPTURE_URL` no ambiente do backend CifraWealth. A URL contém o token de captura: não a versione no Git, não a coloque no frontend e não a compartilhe em logs.
+3. Após a publicação/reinicialização do backend, use o CifraWealth normalmente e abra **Events** no HookTrace para inspecionar os registros recebidos.
+
+Cada evento contém o nome `http.request.completed`, a origem, o horário e um resumo com método HTTP, rota, status e duração em milissegundos. **O corpo original, headers, cookies, senhas, JWT e dados financeiros não são encaminhados.** Requisições OPTIONS e health checks são ignorados para evitar ruído.
+
+O HookTrace mostrará o `POST` de captura recebido do servidor CifraWealth; os detalhes no corpo identificam a requisição original observada pelo middleware. Portanto, isso é uma trilha resumida de atividade HTTP, não uma cópia integral da chamada original. A integração fica desativada quando a variável está vazia. O envio é assíncrono, possui timeout de 2,5 segundos e não bloqueia nem desfaz a resposta da API quando o HookTrace está indisponível.
