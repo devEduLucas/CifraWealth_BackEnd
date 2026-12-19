@@ -1,5 +1,7 @@
 import { categoryRepository } from "../repositories/category.repository.js";
 import { transactionRepository } from "../repositories/transaction.repository.js";
+import { env } from "../config/env.js";
+import { createHookTraceNotifier } from "./hooktrace.service.js";
 import type { TransactionFilters } from "../repositories/transaction.repository.js";
 import { AppError } from "../utils/AppError.js";
 import { parseDateOnly, toDateOnlyString, todayDateOnly } from "../utils/formatDate.js";
@@ -42,6 +44,8 @@ async function ensureCategoryExists(
     throw new AppError("O tipo da categoria deve corresponder ao tipo da transação.", 400);
   }
 }
+
+const hookTraceNotifier = createHookTraceNotifier(env.HOOKTRACE_CAPTURE_URL);
 
 export const transactionService = {
   async list(userId: number, query: ListTransactionsQuery): Promise<TransactionResponse[]> {
@@ -103,7 +107,10 @@ export const transactionService = {
         status: input.status ?? (input.data_transacao > todayDateOnly() ? 'pendente' : 'confirmada'),
         ...(quickRequestId !== undefined && { quick_request_id: quickRequestId }),
       });
-      return toTransactionResponse(transaction);
+      const response = toTransactionResponse(transaction);
+      // HookTrace is optional and best-effort; it must never block or roll back the transaction.
+      void hookTraceNotifier.transactionCreated(response);
+      return response;
     } catch (error) {
       // A concurrent retry may reach the database before the first request finishes.
       // The unique index guarantees only one transaction is created.
