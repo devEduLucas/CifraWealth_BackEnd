@@ -1,4 +1,9 @@
-import type { TransactionResponse } from "../types/transaction.types.js";
+export interface HookTraceRequestSummary {
+  method: string;
+  route: string;
+  statusCode: number;
+  durationMs: number;
+}
 
 type HookTraceFetch = (
   url: string,
@@ -8,8 +13,8 @@ type HookTraceFetch = (
 type HookTraceWarning = (message: string) => void;
 
 /**
- * Sends a minimal transaction-created event to a HookTrace capture URL.
- * This is deliberately best-effort and never exposes financial or user data.
+ * Sends sanitized HTTP request metadata to a HookTrace capture URL.
+ * Original request bodies, headers, credentials and business data are excluded.
  */
 export function createHookTraceNotifier(
   captureUrl: string | undefined,
@@ -17,24 +22,14 @@ export function createHookTraceNotifier(
   warn: HookTraceWarning = (message) => console.warn(message)
 ) {
   return {
-    async transactionCreated(
-      transaction: Pick<TransactionResponse, "tipo" | "status">
-    ): Promise<void> {
+    async requestCompleted(request: HookTraceRequestSummary): Promise<void> {
       if (!captureUrl) return;
 
       const event = {
-        event: "transaction.created",
+        event: "http.request.completed",
         source: "CifraWealth API",
         occurredAt: new Date().toISOString(),
-        request: {
-          method: "POST",
-          route: "/api/transactions",
-          statusCode: 201,
-        },
-        data: {
-          type: transaction.tipo,
-          status: transaction.status,
-        },
+        request,
       };
 
       try {
@@ -50,7 +45,7 @@ export function createHookTraceNotifier(
         }
       } catch {
         // Do not log the error object: it may contain the secret capture URL.
-        warn("[HookTrace] Não foi possível encaminhar o evento de demonstração.");
+        warn("[HookTrace] Não foi possível encaminhar metadados ao endpoint de captura.");
       }
     },
   };
