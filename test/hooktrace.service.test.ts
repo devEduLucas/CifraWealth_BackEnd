@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { createHookTraceNotifier } from "../src/services/hooktrace.service.js";
 
 const captureUrl = "https://hooktrace.example/api/v1/ingest/demo-token";
+const requestSummary = {
+  method: "POST",
+  route: "/api/transactions",
+  statusCode: 201,
+  durationMs: 42,
+};
 
 test("does not send an event when the capture URL is not configured", async () => {
   let called = false;
@@ -11,12 +17,12 @@ test("does not send an event when the capture URL is not configured", async () =
     return { ok: true, status: 202 };
   });
 
-  await notifier.transactionCreated({ tipo: "despesa", status: "confirmada" });
+  await notifier.requestCompleted(requestSummary);
 
   assert.equal(called, false);
 });
 
-test("sends a sanitized POST event that HookTrace can inspect", async () => {
+test("sends a sanitized HTTP request summary that HookTrace can inspect", async () => {
   let receivedUrl: string | undefined;
   let receivedInit: RequestInit | undefined;
   const warnings: string[] = [];
@@ -31,7 +37,7 @@ test("sends a sanitized POST event that HookTrace can inspect", async () => {
     (message) => warnings.push(message)
   );
 
-  await notifier.transactionCreated({ tipo: "despesa", status: "confirmada" });
+  await notifier.requestCompleted(requestSummary);
 
   assert.equal(receivedUrl, captureUrl);
   assert.ok(receivedInit);
@@ -40,32 +46,26 @@ test("sends a sanitized POST event that HookTrace can inspect", async () => {
   assert.ok(receivedInit.signal instanceof AbortSignal);
 
   assert.equal(typeof receivedInit.body, "string");
-  const event = JSON.parse(receivedInit.body) as {
+  const event = JSON.parse(String(receivedInit.body)) as {
     event: string;
     source: string;
     occurredAt: string;
-    request: { method: string; route: string; statusCode: number };
-    data: { type: string; status: string };
+    request: typeof requestSummary;
   };
 
-  assert.equal(event.event, "transaction.created");
+  assert.equal(event.event, "http.request.completed");
   assert.equal(event.source, "CifraWealth API");
   assert.equal(Number.isNaN(Date.parse(event.occurredAt)), false);
-  assert.deepEqual(event.request, {
-    method: "POST",
-    route: "/api/transactions",
-    statusCode: 201,
-  });
-  assert.deepEqual(event.data, { type: "despesa", status: "confirmada" });
+  assert.deepEqual(event.request, requestSummary);
 
-  const serialized = JSON.stringify(event);
-  for (const sensitiveField of ["valor", "descricao", "userId", "authorization", "token", "categoria"]) {
-    assert.equal(serialized.toLowerCase().includes(sensitiveField.toLowerCase()), false);
+  const serialized = JSON.stringify(event).toLowerCase();
+  for (const sensitiveField of ["authorization", "password", "token", "valor", "descricao", "userId".toLowerCase(), "body"]) {
+    assert.equal(serialized.includes(sensitiveField), false);
   }
   assert.deepEqual(warnings, []);
 });
 
-test("does not throw or roll back when HookTrace rejects the event", async () => {
+test("does not throw when HookTrace rejects the event", async () => {
   const warnings: string[] = [];
   const notifier = createHookTraceNotifier(
     captureUrl,
@@ -73,9 +73,7 @@ test("does not throw or roll back when HookTrace rejects the event", async () =>
     (message) => warnings.push(message)
   );
 
-  await assert.doesNotReject(
-    notifier.transactionCreated({ tipo: "receita", status: "confirmada" })
-  );
+  await assert.doesNotReject(notifier.requestCompleted(requestSummary));
   assert.deepEqual(warnings, ["[HookTrace] Captura rejeitada (HTTP 503)."]);
 });
 
@@ -89,10 +87,8 @@ test("does not throw when the HookTrace request fails at network level", async (
     (message) => warnings.push(message)
   );
 
-  await assert.doesNotReject(
-    notifier.transactionCreated({ tipo: "receita", status: "pendente" })
-  );
+  await assert.doesNotReject(notifier.requestCompleted(requestSummary));
   assert.deepEqual(warnings, [
-    "[HookTrace] Não foi possível encaminhar o evento de demonstração.",
+    "[HookTrace] Não foi possível encaminhar metadados ao endpoint de captura.",
   ]);
 });
