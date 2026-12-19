@@ -396,12 +396,12 @@ Para contribuir, atualize `main`, abra uma branch, explique o problema e a verif
 
 ## Integração opcional com HookTrace
 
-O backend pode encaminhar ao [HookTrace](https://github.com/devEduLucas/HookTrace_Backend) um evento de demonstração sempre que uma nova transação for criada pela rota `POST /api/transactions`.
+Quando `HOOKTRACE_CAPTURE_URL` está configurada, o backend encaminha ao [HookTrace](https://github.com/devEduLucas/HookTrace_Backend) um resumo de cada requisição processada pelo middleware `/api`. Isso permite visualizar chamadas da aplicação web, do aplicativo mobile e de clientes de API no histórico **Events** do HookTrace.
 
 1. No painel do HookTrace, crie um endpoint de captura e copie a `captureUrl` exibida na criação.
 2. Configure essa URL como `HOOKTRACE_CAPTURE_URL` no ambiente do backend CifraWealth. A URL contém o token de captura: não a versione no Git, não a coloque no frontend e não a compartilhe em logs.
-3. Após a publicação/reinicialização do backend, crie uma transação pelo CifraWealth e abra **Events** no HookTrace para inspecionar o novo `POST`.
+3. Após a publicação/reinicialização do backend, use o CifraWealth normalmente e abra **Events** no HookTrace para inspecionar os registros recebidos.
 
-O corpo enviado contém apenas o nome do evento (`transaction.created`), a origem, o horário, a rota/método/status da operação e o tipo/status da transação. **Valor, descrição, categoria, identificador do usuário, headers recebidos e token JWT não são encaminhados.**
+Cada evento contém o nome `http.request.completed`, a origem, o horário e um resumo com método HTTP, rota, status e duração em milissegundos. **O corpo original, headers, cookies, senhas, JWT e dados financeiros não são encaminhados.** Requisições OPTIONS e health checks são ignorados para evitar ruído.
 
-A integração é desativada quando `HOOKTRACE_CAPTURE_URL` está vazia. O envio é assíncrono, possui timeout curto e é best-effort: indisponibilidade ou rejeição do HookTrace não desfaz nem bloqueia o cadastro financeiro. A rota de captura do HookTrace responde `202 Accepted` quando armazena o evento.
+O HookTrace mostrará o `POST` de captura recebido do servidor CifraWealth; os detalhes no corpo identificam a requisição original observada pelo middleware. Portanto, isso é uma trilha resumida de atividade HTTP, não uma cópia integral da chamada original. A integração fica desativada quando a variável está vazia. O envio é assíncrono, possui timeout de 2,5 segundos e não bloqueia nem desfaz a resposta da API quando o HookTrace está indisponível.
