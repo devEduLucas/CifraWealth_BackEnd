@@ -393,3 +393,15 @@ load-tests/        # Cenários k6
 A documentação de requisitos registra também pendências e limites de validação; não representa aprovação automática de todos os cenários. Backups, rastreabilidade financeira, medições e compatibilidade precisam das evidências próprias de aceite.
 
 Para contribuir, atualize `main`, abra uma branch, explique o problema e a verificação realizada e envie uma PR. Mudanças de comportamento devem atualizar contratos, testes e documentação correspondente. Revise arquivos gerados separadamente e mantenha credenciais fora dos commits.
+
+## Integração opcional com HookTrace
+
+O backend pode encaminhar ao [HookTrace](https://github.com/devEduLucas/HookTrace_Backend) um evento de demonstração sempre que uma nova transação for criada pela rota `POST /api/transactions`.
+
+1. No painel do HookTrace, crie um endpoint de captura e copie a `captureUrl` exibida na criação.
+2. Configure essa URL como `HOOKTRACE_CAPTURE_URL` no ambiente do backend CifraWealth. A URL contém o token de captura: não a versione no Git, não a coloque no frontend e não a compartilhe em logs.
+3. Após a publicação/reinicialização do backend, crie uma transação pelo CifraWealth e abra **Events** no HookTrace para inspecionar o novo `POST`.
+
+O corpo enviado contém apenas o nome do evento (`transaction.created`), a origem, o horário, a rota/método/status da operação e o tipo/status da transação. **Valor, descrição, categoria, identificador do usuário, headers recebidos e token JWT não são encaminhados.**
+
+A integração é desativada quando `HOOKTRACE_CAPTURE_URL` está vazia. O envio é assíncrono, possui timeout curto e é best-effort: indisponibilidade ou rejeição do HookTrace não desfaz nem bloqueia o cadastro financeiro. A rota de captura do HookTrace responde `202 Accepted` quando armazena o evento.
